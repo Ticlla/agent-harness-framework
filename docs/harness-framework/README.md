@@ -27,7 +27,9 @@ The designer/implementer/enhancer verify a harness at the **document level** (ch
 
 ### Pipeline + feedback loop
 
-![Harness framework](pipeline.png)
+![Harness framework](pipeline.gif)
+
+Static: [pipeline.png](pipeline.png)
 
 All three failure paths — validator FAIL, implementer preflight/drift, runtime mismatch — route to the enhancer, which patches and re-runs the upstream stages.
 
@@ -35,7 +37,9 @@ All three failure paths — validator FAIL, implementer preflight/drift, runtime
 
 ![Orchestrator batch loop — slide summary](illustrations/orchestrator-batch-loop.svg)
 
-![Orchestrator runtime — detailed flowchart](runtime.png)
+![Orchestrator runtime — detailed flowchart](runtime.gif)
+
+Static: [runtime.png](runtime.png)
 
 intake → setup worktree → loop(delegate sub-workflow → §7 gates → pass?) → human review (HITL) → PR/merge.
 

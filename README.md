@@ -39,6 +39,8 @@ your-workspace/
 designer → implementer → validator → run → (enhancer on failure)
 ```
 
+![Meta-pipeline — animated](docs/harness-framework/pipeline.gif)
+
 | Skill | Role |
 |-------|------|
 | `designer` | Writes `harness-designs/<orchestrator>/HARNESS_DESIGN.md` (§13+§14) |
@@ -72,6 +74,8 @@ Start → Intake → Setup → {More work?}
 ```
 
 See [docs/harness-framework/runtime.mmd](docs/harness-framework/runtime.mmd) and the [primitives reference](skills/designer/references/primitives.md).
+
+![Orchestrator runtime — animated](docs/harness-framework/runtime.gif)
 
 ## Repository layout
 
