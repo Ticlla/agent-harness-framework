@@ -107,6 +107,15 @@ try {
   Run-Installer install -Target $T -Skills designer
   Check 'optional hint when absent' ($out -match 'Optional: Anthropic')
 
+  Write-Host '== plugin also installed: warn about double loading (claude target only)'
+  $pluginSkill = Join-Path $FakeProfile '.claude\plugins\cache\agent-harness-framework\harness-framework\0.1.0\skills\designer'
+  New-Item -ItemType Directory -Path $pluginSkill -Force | Out-Null
+  Run-Installer install -Target claude -Skills designer
+  Check 'warns about the plugin' ($out -match "plugin 'harness-framework' is also installed")
+  Run-Installer install -Target $T -Skills designer
+  Check 'no warning for other targets' (-not ($out -match 'also installed'))
+  Remove-Item (Join-Path $FakeProfile '.claude') -Recurse -Force
+
   Write-Host '== uninstall leaves foreign alone'
   Run-Installer install -Target $T
   Remove-Item (Skill 'enhancer') -Recurse -Force

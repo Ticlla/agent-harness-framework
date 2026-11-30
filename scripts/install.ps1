@@ -136,6 +136,18 @@ function Remove-RetiredSkills($target) {
   }
 }
 
+# True when Claude Code already has this framework as the plugin `harness-framework`.
+function Test-PluginInstalled {
+  $cache = Join-Path $env:USERPROFILE '.claude\plugins\cache'
+  if (-not (Test-Path -LiteralPath $cache)) { return $false }
+  $hit = Get-ChildItem -LiteralPath $cache -Directory -ErrorAction SilentlyContinue |
+         ForEach-Object { Join-Path $_.FullName 'harness-framework' } |
+         Where-Object { Test-Path -LiteralPath $_ } |
+         Get-ChildItem -Directory -ErrorAction SilentlyContinue |
+         Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'skills\designer') } | Select-Object -First 1
+  return [bool]$hit
+}
+
 function Test-SkillCreator($target) {
   if (Test-Path -LiteralPath (Join-Path $target 'skill-creator\SKILL.md')) { return $true }
   $cache = Join-Path $env:USERPROFILE '.claude\plugins\cache'
@@ -226,6 +238,10 @@ function Invoke-Install {
   }
   Write-Host ''
   Remove-RetiredSkills $target
+  if (($target -eq (Join-Path $env:USERPROFILE '.claude\skills')) -and (Test-PluginInstalled)) {
+    Write-Warn "The Claude Code plugin 'harness-framework' is also installed: every skill now loads twice"
+    Write-Warn "  (harness-framework:designer and designer). Keep one: /plugin uninstall harness-framework, or install.ps1 uninstall."
+  }
   Write-Info "Done. $installed skill(s) installed at $target ($method)."
   if (-not (Test-SkillCreator $target)) {
     Write-Info "Optional: Anthropic's skill-creator adds skill evals (trigger + A/B) for validator/enhancer."

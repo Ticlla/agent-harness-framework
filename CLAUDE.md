@@ -19,6 +19,7 @@ This repo is the **home for harness framework meta-skills** and the **canonical 
 | `examples/` | Worked example orchestrator + delegate + demo target repo |
 | `tests/` | `harness_lint`, contract-drift, installer and example e2e tests (run by CI) |
 | `docs/harness-framework/` | Onboarding and visual guide |
+| `.claude-plugin/` | Claude Code plugin `harness-framework` + marketplace manifests (bump `version` on releases) |
 
 ## Conventions
 
@@ -27,6 +28,7 @@ This repo is the **home for harness framework meta-skills** and the **canonical 
 - **Contracts (single source):** delegate resolution, §7 gate rules and runtime enforcement live in `skills/designer/references/{delegate-resolution,gate-rules,runtime-enforcement}.md`; other files point there instead of restating them (`tests/test_contracts.py` fails on known stale phrases).
 - **Worked example:** `examples/` + `harness-designs/unittest-alias-harness/`; `tests/test_example_e2e.py` replays it.
 - **Validate skills:** `python3 skills/designer/scripts/harness_lint.py skill skills/<name>` (Python 3 required — stdlib only; Windows: use `python` or `py -3`, since `python3` is rarely on PATH)
+- **Plugin manifests:** `claude plugin validate .` (no `--strict`: it flags this CLAUDE.md, which is for contributors, not plugin context)
 - **Lint designs:** `python3 skills/designer/scripts/harness_lint.py design harness-designs/<orch>/HARNESS_DESIGN.md` (exit 0 required before handoff)
 - **Tests:** `python3 -m unittest discover -s tests -v` (lint, contracts, example e2e) and `bash tests/test_install.sh`; CI (`.github/workflows/ci.yml`) also runs shellcheck, `scripts/check_mermaid.py` (renders every mermaid diagram) and `tests/test_install.ps1` on Windows PowerShell 5.1 + 7
 

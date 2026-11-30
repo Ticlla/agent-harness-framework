@@ -17,9 +17,23 @@ Domain skills (code review, req-doc generation, Playwright migration, etc.) live
 | **Python 3.8+** | The skills' scripts (`harness_lint.py`, `scaffold_orchestrator.py`, `package_skill.py`, `plan.py`, …) — stdlib only, no `pip` | Windows: `python3` is usually **not** on PATH. Use `python` or `py -3` (e.g. `py -3 skills/designer/scripts/harness_lint.py skill skills/<name>`). |
 | **POSIX shell** | `scripts/install.sh` | Windows: run under **Git Bash** or **WSL**. |
 
+## Install
+
+**Claude Code (recommended) — as a plugin.** One step on Claude Code 2.1.275+:
+
+```text
+/plugin install harness-framework --marketplace Ticlla/agent-harness-framework
+```
+
+Or in two steps: `/plugin marketplace add Ticlla/agent-harness-framework`, then `/plugin install harness-framework@agent-harness-framework`. The skills load namespaced — `harness-framework:designer`, `:implementer`, `:validator`, `:enhancer`, `:prompt-engineering` — so they never collide with same-named skills you already have. Update with `/plugin update harness-framework`, remove with `/plugin uninstall harness-framework`.
+
+**Cursor, Gemini CLI, or Claude Code without plugins:** use the installer — see [Installing skills locally](#installing-skills-locally).
+
+**Pick one per runtime.** Installing the plugin *and* running `install.sh --target claude` loads every skill twice (`harness-framework:designer` and `designer`); `install.sh` warns when it sees the plugin.
+
 ## Quick start
 
-Clone both repos as **siblings** so delegate discovery works:
+To *develop* the framework or run the worked example, clone this repo. Clone domain-skill repos next to it as **siblings** so delegate discovery works:
 
 ```text
 your-workspace/
@@ -83,6 +97,7 @@ See [docs/harness-framework/runtime.mmd](docs/harness-framework/runtime.mmd) and
 ```text
 skills/                  Meta-skills + vendored prompt-engineering
 harness-designs/         Canonical designs + validation reports (catalog in README.md)
+.claude-plugin/          Claude Code plugin + marketplace manifests (plugin `harness-framework`)
 examples/                Worked example: orchestrator + delegate skills + demo target repo
 tests/                   harness_lint, contract-drift, installer and example end-to-end tests
 docs/harness-framework/  Onboarding docs, diagrams, visual HTML guide
@@ -119,8 +134,7 @@ python3 scripts/check_mermaid.py           # every mermaid diagram renders (need
 
 ## Installing skills locally
 
-Use the bundled installer to copy the framework skills — the four meta-skills
-plus the vendored `prompt-engineering` advisory skill — into your agent runtime:
+For runtimes without plugins (Cursor, Gemini CLI) — or Claude Code without them — the bundled installer copies the framework skills (the four meta-skills plus the vendored `prompt-engineering` advisory skill) into your agent runtime. On Claude Code, prefer the [plugin](#install).
 
 ```bash
 ./scripts/install.sh                          # copy into ~/.claude/skills (default)

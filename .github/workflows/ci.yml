@@ -59,7 +59,7 @@ jobs:
           fi
 
   diagrams:
-    name: Mermaid diagrams render
+    name: Mermaid diagrams + plugin manifests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -70,6 +70,12 @@ jobs:
         run: npm install -g @mermaid-js/mermaid-cli@11
       - name: Render every mermaid block and .mmd file
         run: python3 scripts/check_mermaid.py
+
+      - name: Validate the Claude Code plugin and marketplace manifests
+        run: |
+          npm install -g @anthropic-ai/claude-code
+          claude plugin validate .
+          claude plugin validate .claude-plugin/marketplace.json
 
   windows:
     name: install.ps1 + Python scripts (Windows PowerShell 5.1 + PowerShell 7)
@@ -86,7 +92,7 @@ jobs:
           $dirs = Get-ChildItem skills, examples/skills -Directory | ForEach-Object { $_.FullName }
           python skills/designer/scripts/harness_lint.py skill @dirs
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python -m unittest tests.test_harness_lint tests.test_contracts tests.test_runtime_scripts tests.test_implementer_scripts tests.test_check_mermaid -v
+          python -m unittest tests.test_harness_lint tests.test_contracts tests.test_runtime_scripts tests.test_implementer_scripts tests.test_check_mermaid tests.test_plugin_manifest -v
 
       - name: Scenario tests under Windows PowerShell 5.1
         shell: powershell

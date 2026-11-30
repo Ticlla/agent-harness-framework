@@ -16,7 +16,7 @@ Where delegate skills come from and what §6 must record. Designer step 2, templ
 | Gemini CLI | `~/.gemini/skills/<name>` |
 | Other | the runtime's documented skills directory — name it explicitly in §6 |
 
-`scripts/install.sh` / `install.ps1` install into the user roots (`--target claude|cursor|gemini`).
+`scripts/install.sh` / `install.ps1` install into the user roots (`--target claude|cursor|gemini`). On Claude Code the framework itself ships as the plugin `harness-framework`; its meta-skills then resolve as `harness-framework:<name>`.
 
 ## Rules
 

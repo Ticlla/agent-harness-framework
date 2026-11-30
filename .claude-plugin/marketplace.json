@@ -1,0 +1,17 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "agent-harness-framework",
+  "description": "Meta-skills that design, build, validate and repair gate-verified agent harnesses.",
+  "owner": {
+    "name": "Alcides Ticlla",
+    "url": "https://github.com/Ticlla"
+  },
+  "plugins": [
+    {
+      "name": "harness-framework",
+      "description": "designer, implementer, validator, enhancer + vendored prompt-engineering: build batch workflows that compose existing skills behind deterministic worklists, exit-code gates, resumable state and human sign-off.",
+      "source": "./",
+      "category": "development"
+    }
+  ]
+}

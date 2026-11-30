@@ -106,6 +106,15 @@ retire_skills() {
   done
 }
 
+# True when Claude Code already has this framework as the plugin `harness-framework`.
+plugin_installed() {
+  local d
+  for d in "$HOME"/.claude/plugins/cache/*/harness-framework/*/skills/designer; do
+    [ -d "$d" ] && return 0
+  done
+  return 1
+}
+
 # True when some skill-creator is available: in the target dir, or as a Claude Code plugin skill.
 skill_creator_present() {
   local f
@@ -181,6 +190,10 @@ do_install() {
     installed=$((installed + 1))
   done
   retire_skills "$target"
+  if [ "$target" = "$HOME/.claude/skills" ] && plugin_installed; then
+    warn "The Claude Code plugin 'harness-framework' is also installed: every skill now loads twice"
+    warn "  (harness-framework:designer and designer). Keep one: /plugin uninstall harness-framework, or scripts/install.sh uninstall."
+  fi
   say ""
   info "Done. $installed skill(s) installed at $target ($METHOD)."
   if ! skill_creator_present "$target"; then

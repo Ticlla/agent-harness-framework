@@ -83,6 +83,14 @@ rm -rf "$T/skill-creator"
 run install --target "$T" --skills designer
 check "optional hint when absent" "grep -q 'Optional: Anthropic' <<<\"\$out\""
 
+echo "== plugin also installed: warn about double loading (claude target only)"
+mkdir -p "$HOME/.claude/plugins/cache/agent-harness-framework/harness-framework/0.1.0/skills/designer"
+run install --target "$HOME/.claude/skills" --skills designer
+check "warns about the plugin" "grep -q \"plugin 'harness-framework' is also installed\" <<<\"\$out\""
+run install --target "$T" --skills designer
+check "no warning for other targets" "! grep -q 'also installed' <<<\"\$out\""
+rm -rf "$HOME/.claude"
+
 echo "== uninstall leaves foreign alone"
 mkdir -p "$T/mine-enhancer-test"; rm -rf "$T/enhancer"; mkdir -p "$T/enhancer"; echo MINE > "$T/enhancer/SKILL.md"
 run uninstall --target "$T" -y
