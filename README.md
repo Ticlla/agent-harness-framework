@@ -119,9 +119,16 @@ Copies are self-contained — you can move or delete this repo afterwards and th
 skills keep working. Update later with `git pull && ./scripts/install.sh`.
 
 Options: `--link` (symlink to this repo instead of copying, tracks `git pull` live),
-`--target <path>` (any directory), `--skills a,b,c` (subset), `--help`.
+`--target <path>` (any directory), `--skills a,b,c` (subset), `--force` (see below), `--help`.
 
-**Windows (PowerShell):** use the bundled [`scripts/install.ps1`](scripts/install.ps1) mirror — same actions and flags, dash-style (`-Target`, `-Link`, `-Skills`, `-Yes`).
+**Existing skills are never deleted.** Re-running the installer replaces only the copies/links
+it created itself — that is the update path. If the target already holds a same-named skill from
+anywhere else (e.g. your own `skill-creator`), that skill is **skipped**, and the run ends with a
+summary and exit code `1`: your agent keeps loading the existing skill under that name. Pass
+`--force` to replace it anyway — the existing one is first moved to `~/.ahf-backups/<timestamp>/`,
+outside the skills dir so it is not loaded as a duplicate. `-y` never implies `--force`.
+
+**Windows (PowerShell):** use the bundled [`scripts/install.ps1`](scripts/install.ps1) mirror — same actions and flags, dash-style (`-Target`, `-Link`, `-Skills`, `-Force`, `-Yes`).
 
 ```powershell
 ./scripts/install.ps1 install                  # copy into %USERPROFILE%\.claude\skills (default)

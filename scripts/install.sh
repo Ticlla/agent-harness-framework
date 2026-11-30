@@ -8,7 +8,7 @@
 # skills/prompt-engineering/PROVENANCE.md).
 #
 # Usage:
-#   scripts/install.sh install   [--target claude|cursor|gemini|<path>] [--link] [--skills a,b,c] [-y]
+#   scripts/install.sh install   [--target claude|cursor|gemini|<path>] [--link] [--skills a,b,c] [--force]
 #   scripts/install.sh uninstall [--target claude|cursor|gemini|<path>] [--skills a,b,c] [-y]
 #   scripts/install.sh status    [--target claude|cursor|gemini|<path>]
 #   scripts/install.sh [--help|-h]
@@ -20,13 +20,19 @@
 #                                   Tracks `git pull` live, but the repo must stay in place.
 #   --skills a,b,c                  Comma-separated subset. Default: designer,implementer,
 #                                   validator,enhancer,skill-creator,prompt-engineering.
-#   -y                              Skip confirmation prompts (uninstall).
+#   --force                         (install) Also replace same-named skills this installer did
+#                                   not create; each is moved to ~/.ahf-backups/<timestamp>/ first.
+#   -y                              Skip confirmation prompts (uninstall). Never implies --force.
 #   --help, -h                      Show this help.
+#
+# Existing skills: install replaces only the copies/links it created itself (the update path).
+# A same-named skill from anywhere else is never deleted: it is skipped (exit 1) unless --force.
 #
 # Examples:
 #   scripts/install.sh                                   # copy all into ~/.claude/skills
 #   scripts/install.sh install --target cursor          # copy all into ~/.cursor/skills
 #   scripts/install.sh install --link                   # symlink into ~/.claude/skills
+#   scripts/install.sh install --skills skill-creator --force   # replace a foreign one (backed up)
 #   scripts/install.sh uninstall -y                     # remove all from ~/.claude/skills
 #   scripts/install.sh status                           # show what is installed where
 set -euo pipefail
@@ -93,7 +99,8 @@ do_install() {
     warn "No Python 3 found on PATH: skill-creator init/package/validate scripts will fail until Python 3 is installed."
   fi
 
-  local skill src dst rc=0
+  local skill src dst kind backup backup_root="" rc=0 installed=0
+  local skipped=()
   for skill in "${SKILLS[@]}"; do
     src="$REPO/skills/$skill"
     dst="$target/$skill"
@@ -101,7 +108,33 @@ do_install() {
       warn "source skill not found, skipping: $skill (looked in $src)"
       rc=1; continue
     fi
-    rm -rf "$dst" 2>/dev/null || warn "could not clear existing $dst"
+
+    # Never delete what this installer did not create (see "Existing skills" in --help).
+    kind="$(classify "$target" "$skill")"
+    case "$kind" in
+      foreign)
+        if [ "$FORCE" != 1 ]; then
+          warn "skipped $skill: $dst exists but was not installed by this script (--force backs it up and replaces it)"
+          skipped+=("$skill"); rc=1; continue
+        fi
+        # Back up OUTSIDE the skills dir: a copy left in there would load as a duplicate skill.
+        if [ -z "$backup_root" ]; then
+          backup_root="$HOME/.ahf-backups/$(date +%Y%m%d-%H%M%S)"
+          mkdir -p "$backup_root"
+        fi
+        backup="$backup_root/$skill"
+        mv "$dst" "$backup" || die "could not back up $dst to $backup (nothing replaced)"
+        warn "backed up existing $skill → $backup"
+        ;;
+      link|copy)
+        rm -rf "$dst" 2>/dev/null || true
+        ;;
+    esac
+    # A leftover dir would make `cp -R` copy INTO it (nested skill) — stop instead.
+    if [ -e "$dst" ] || [ -L "$dst" ]; then
+      die "could not clear $dst — remove it manually and re-run"
+    fi
+
     if [ "$METHOD" = link ]; then
       ln -sfn "$src" "$dst"
       ok "linked  $skill"
@@ -110,9 +143,22 @@ do_install() {
       : > "$dst/.ahf-installed"   # sentinel so uninstall recognises our copy
       ok "copied  $skill"
     fi
+    installed=$((installed + 1))
   done
   say ""
-  info "Done. ${#SKILLS[@]} skill(s) processed at $target ($METHOD)."
+  info "Done. $installed skill(s) installed at $target ($METHOD)."
+  if [ -n "$backup_root" ]; then
+    info "Replaced skills were backed up to: $backup_root"
+  fi
+  if [ ${#skipped[@]} -gt 0 ]; then
+    local list again
+    list="$(IFS=,; printf '%s' "${skipped[*]}")"
+    again="scripts/install.sh install --target $(printf '%q' "$TARGET") --skills $list --force"
+    if [ "$METHOD" = link ]; then again="$again --link"; fi
+    warn "${#skipped[@]} skill(s) NOT installed — a same-named skill already exists: $list"
+    warn "  Your agent keeps loading those existing skills, not this framework's versions."
+    warn "  To replace them (each is backed up first): $again"
+  fi
   if [ "$METHOD" = link ]; then
     say "  Note: --link tracks this repo live; keep $REPO in place."
   else
@@ -172,9 +218,11 @@ ACTION="install"
 TARGET="claude"
 METHOD="copy"
 ASSUME_YES=0
+FORCE=0
 SKILLS=()
 
-show_help() { sed -n '3,28p' "$0" | sed 's/^# \{0,1\}//'; exit 0; }
+# Print the whole comment header (line 2 up to the first non-comment line) — no hard-coded range.
+show_help() { awk 'NR > 1 { if (!/^#/) exit; sub(/^# ?/, ""); print }' "${BASH_SOURCE[0]}"; exit 0; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -182,6 +230,7 @@ while [ $# -gt 0 ]; do
     --target) TARGET="${2:?--target needs a value}"; shift ;;
     --link)   METHOD="link" ;;
     --skills) IFS=',' read -r -a SKILLS <<< "${2:?--skills needs a value}"; shift ;;
+    --force)  FORCE=1 ;;
     -y|--yes) ASSUME_YES=1 ;;
     -h|--help) show_help ;;
     *) die "unknown option: $1 (try --help)" ;;

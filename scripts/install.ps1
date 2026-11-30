@@ -9,6 +9,11 @@
 
   PowerShell mirror of scripts/install.sh. Run on Windows PowerShell 5.1+ or PowerShell 7+.
 
+  Existing skills: install replaces only the copies/links it created itself (the update path).
+  A same-named skill from anywhere else is never deleted: it is skipped (exit code 1) unless
+  -Force, which first moves it to %USERPROFILE%\.ahf-backups\<timestamp>\ and then installs.
+  -Yes never implies -Force.
+
 .EXAMPLE
   # copy all into %USERPROFILE%\.claude\skills
   ./scripts/install.ps1 install
@@ -25,6 +30,10 @@
 .EXAMPLE
   # subset only
   ./scripts/install.ps1 install -Skills designer,validator
+
+.EXAMPLE
+  # replace a same-named skill this installer did not create (it is backed up first)
+  ./scripts/install.ps1 install -Skills skill-creator -Force
 
 .EXAMPLE
   ./scripts/install.ps1 uninstall -Yes
@@ -44,10 +53,14 @@ param(
   # Symlink skills to this repo instead of copying them.
   [switch]$Link,
 
+  # (install) Also replace same-named skills this installer did not create; each is moved
+  # to %USERPROFILE%\.ahf-backups\<timestamp>\ first. Without -Force they are skipped.
+  [switch]$Force,
+
   # Comma-separated subset. Default: designer,implementer,validator,enhancer,skill-creator,prompt-engineering
   [string]$Skills,
 
-  # Skip confirmation prompts (uninstall).
+  # Skip confirmation prompts (uninstall). Never implies -Force.
   [switch]$Yes
 )
 
@@ -113,6 +126,9 @@ function Invoke-Install {
   }
 
   $rc = 0
+  $installed = 0
+  $skipped = @()
+  $backupRoot = $null
   foreach ($skill in $SkillList) {
     $src = Join-Path $Repo "skills\$skill"
     $dst = Join-Path $target $skill
@@ -121,7 +137,35 @@ function Invoke-Install {
       Write-Warn "source skill not found, skipping: $skill (looked in $src)"
       $rc = 1; continue
     }
-    if (Test-Path $dst) { Remove-Item $dst -Recurse -Force -ErrorAction SilentlyContinue }
+
+    # Never delete what this installer did not create (see the DESCRIPTION above).
+    $kind = Get-SkillClass $target $skill
+    if ($kind -eq 'foreign') {
+      if (-not $Force) {
+        Write-Warn "skipped ${skill}: $dst exists but was not installed by this script (-Force backs it up and replaces it)"
+        $skipped += $skill; $rc = 1; continue
+      }
+      # Back up OUTSIDE the skills dir: a copy left in there would load as a duplicate skill.
+      if (-not $backupRoot) {
+        $backupRoot = Join-Path $env:USERPROFILE (Join-Path '.ahf-backups' (Get-Date -Format 'yyyyMMdd-HHmmss'))
+        New-Item -ItemType Directory -Path $backupRoot -Force | Out-Null
+      }
+      $backup = Join-Path $backupRoot $skill
+      Move-Item -LiteralPath $dst -Destination $backup
+      Write-Warn "backed up existing $skill -> $backup"
+    } elseif ($kind -eq 'link') {
+      # Delete only the link. On Windows PowerShell 5.1, Remove-Item -Recurse on a directory
+      # symlink can delete the files of its target (this repo's skill).
+      (Get-Item -LiteralPath $dst -Force).Delete()
+    } elseif ($kind -eq 'copy') {
+      Remove-Item -LiteralPath $dst -Recurse -Force
+    }
+    # A leftover dir would make Copy-Item copy INTO it (nested skill) - stop instead.
+    if (Test-Path -LiteralPath $dst) {
+      Write-Err "could not clear $dst - remove it manually and re-run"
+      exit 1
+    }
+
     if ($Link) {
       try {
         New-Item -ItemType SymbolicLink -Path $dst -Target $src | Out-Null
@@ -137,9 +181,19 @@ function Invoke-Install {
       New-Item -Path (Join-Path $dst '.ahf-installed') -ItemType File -Force | Out-Null
       Write-Ok "copied  $skill"
     }
+    $installed++
   }
   Write-Host ''
-  Write-Info "Done. $($SkillList.Count) skill(s) processed at $target ($method)."
+  Write-Info "Done. $installed skill(s) installed at $target ($method)."
+  if ($backupRoot) { Write-Info "Replaced skills were backed up to: $backupRoot" }
+  if ($skipped.Count -gt 0) {
+    $list = $skipped -join ','
+    $again = "./scripts/install.ps1 install -Target '$Target' -Skills $list -Force"
+    if ($Link) { $again += ' -Link' }
+    Write-Warn "$($skipped.Count) skill(s) NOT installed - a same-named skill already exists: $list"
+    Write-Warn "  Your agent keeps loading those existing skills, not this framework's versions."
+    Write-Warn "  To replace them (each is backed up first): $again"
+  }
   if ($Link) {
     Write-Host "  Note: -Link tracks this repo live; keep $Repo in place."
   } else {
