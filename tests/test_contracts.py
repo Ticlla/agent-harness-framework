@@ -15,6 +15,7 @@ Run: python3 -m unittest tests.test_contracts -v     (stdlib only)
 """
 
 import re
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -25,10 +26,11 @@ EXCLUDE = ("skills/prompt-engineering/", "skills/skill-creator/", "docs/codex_fe
 
 
 def maintained(*suffixes):
-    for path in sorted(REPO.rglob("*")):
-        rel = path.relative_to(REPO).as_posix()
-        if (path.is_file() and path.suffix in suffixes and not rel.startswith(".git/")
-                and not any(rel.startswith(e) for e in EXCLUDE)):
+    """Git-tracked files only: untracked local tool folders are not the repo's prose."""
+    out = subprocess.run(["git", "ls-files", "-z"], cwd=str(REPO), capture_output=True, check=True).stdout
+    for rel in sorted(p.decode("utf-8") for p in out.split(b"\0") if p):
+        path = REPO / rel
+        if path.is_file() and path.suffix in suffixes and not any(rel.startswith(e) for e in EXCLUDE):
             yield rel, path
 
 
@@ -44,6 +46,7 @@ STALE = {
     r"install-dir-authoritative|install-dir path": "resolution roots (delegate-resolution.md)",
     r"Five-skill pipeline": "four meta-skills + the orchestrator",
     r"<short>": "worktree path placeholder is <wt>",
+    r"\.\./designer/scripts/harness_lint\.py": "use <designer skill>/scripts/harness_lint.py (shell cwd is repo root)",
     r"&& echo \"?BLOCK[^|\n]*\|\| echo": "print-only gate (gate-rules.md §1) — only allowed when quoted as the anti-pattern",
 }
 # Files that quote an anti-pattern on purpose, to name it.
@@ -107,6 +110,11 @@ class ContractDriftTest(unittest.TestCase):
         for script in sorted(assets.glob("*.py")):
             self.assertEqual((copies / script.name).read_bytes(), script.read_bytes(),
                              "examples copy of %s drifted from the implementer asset" % script.name)
+        impl_md = (REPO / "skills" / "implementer" / "SKILL.md").read_text(encoding="utf-8")
+        res_section = impl_md.split("## Resources", 1)[1].split("\n## ", 1)[0]
+        for script in sorted(assets.glob("*.py")):
+            self.assertIn("assets/scripts/" + script.name, res_section,
+                          "implementer/SKILL.md Resources does not list assets/scripts/%s" % script.name)
 
     def test_catalog_matches_layout_and_designs(self):
         layout = (REPO / "skills" / "designer" / "references" / "harness-design-layout.md").read_text(encoding="utf-8")

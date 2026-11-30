@@ -18,6 +18,11 @@ ASSERTION = re.compile(r"\bself\.(?:assert\w*|fail\w*)\(")
 
 
 def main(argv):
+    # UTF-8 I/O everywhere: on Windows a piped stdin/stdout defaults to the ANSI code page, so
+    # non-ASCII text (§, —, file names) would reach UTF-8 readers (agents, tests) as invalid bytes.
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
     if len(argv) != 3:
         print(__doc__.strip().splitlines()[2], file=sys.stderr)
         return 2
@@ -27,7 +32,11 @@ def main(argv):
         print("assert_parity.py: %s" % proc.stderr.decode(errors="replace").strip(), file=sys.stderr)
         return 2
     before = len(ASSERTION.findall(proc.stdout.decode("utf-8")))
-    after = len(ASSERTION.findall(Path(path).read_text(encoding="utf-8")))
+    try:
+        after = len(ASSERTION.findall(Path(path).read_text(encoding="utf-8")))
+    except OSError as exc:
+        print("assert_parity.py: %s" % exc, file=sys.stderr)
+        return 2
     if before != after:
         print("BLOCK: %s has %d assertion call(s), %d at %s" % (path, after, before, base[:12]))
         return 1

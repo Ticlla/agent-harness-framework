@@ -7,6 +7,7 @@ code (or passes, for the warning-only and rules-only cases).
 Run: python3 -m unittest discover -s tests -v   (stdlib only, Python 3.8+)
 """
 
+import os
 import shutil
 import subprocess
 import sys
@@ -76,6 +77,12 @@ class HarnessLintTest(unittest.TestCase):
 
     # --- failing cases ----------------------------------------------------
 
+    def test_output_is_utf8_even_when_the_pipe_defaults_to_ansi(self):
+        # Windows pipes default to the ANSI code page (cp1252): '§' would arrive as byte 0xA7.
+        env = dict(os.environ, PYTHONIOENCODING="cp1252")
+        proc = subprocess.run([sys.executable, str(LINT), "design", str(TEMPLATE)], capture_output=True, env=env)
+        self.assertIn("§", proc.stdout.decode("utf-8"))
+
     def test_unfilled_template_fails(self):
         rc, out = run_lint(TEMPLATE)
         self.assertEqual(rc, 1, out)
@@ -143,6 +150,12 @@ class HarnessLintTest(unittest.TestCase):
 
     def test_missing_target_runtime(self):
         self.assert_fails_with(self.lint_variant(self.replace("| Target runtime | Claude Code |\n", "")), "E-S2-FIELD")
+
+    def test_second_table_in_s6_is_not_parsed_as_delegates(self):
+        extra_table = ("\n### Avoid\n\n| Tool | Why |\n|------|-----|\n| `sed` | bulk rewrite |\n")
+        text = self.replace("\n### Avoid\n", extra_table)
+        rc, out = self.lint_variant(text)
+        self.assertEqual(rc, 0, out)
 
     def test_usage_error_exits_2(self):
         proc = subprocess.run([sys.executable, str(LINT)], capture_output=True, text=True)
@@ -216,6 +229,13 @@ class OrchestratorLintTest(unittest.TestCase):
         d = self.copy()
         path = d / "references" / "skill-delegation.md"
         path.write_text(path.read_text(encoding="utf-8").replace("unittest-alias-fixer", "the fixer"), encoding="utf-8")
+        self.assert_fails_with(self.lint(d), "E-ORCH-DELEGATE")
+
+    def test_delegate_in_skill_delegation_must_match_whole_word(self):
+        d = self.copy()
+        path = d / "references" / "skill-delegation.md"
+        path.write_text(path.read_text(encoding="utf-8").replace("unittest-alias-fixer", "unittest-alias-fixer-v2"),
+                        encoding="utf-8")
         self.assert_fails_with(self.lint(d), "E-ORCH-DELEGATE")
 
     def test_referenced_script_missing(self):
@@ -310,6 +330,18 @@ class ReportLintTest(unittest.TestCase):
 
     def test_validated_with_unticked_signoff(self):
         self.assert_fails_with(self.lint(self.report(box=" ")), "E-REPORT-STATUS")
+
+    def test_validated_without_signoff_section_fails(self):
+        text = self.report().split("## Human sign-off")[0]
+        self.assert_fails_with(self.lint(text), "E-REPORT-STATUS")
+
+    def test_validated_with_all_na_gates_fails(self):
+        self.assert_fails_with(self.lint(self.report(gate="n-a")), "E-REPORT-STATUS")
+
+    def test_report_braces_in_inline_code_are_not_placeholders(self):
+        text = self.report().replace("python3 -m unittest tests.test_calc", "`awk '{print $1}' tests/test_calc.py`")
+        rc, out = self.lint(text)
+        self.assertEqual(rc, 0, out)
 
     def test_unchosen_gate_result(self):
         self.assert_fails_with(self.lint(self.report(gate="pass / fail")), "E-REPORT-GATE")

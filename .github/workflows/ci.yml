@@ -76,10 +76,22 @@ jobs:
         run: python3 scripts/check_mermaid.py
 
   windows:
-    name: install.ps1 (Windows PowerShell 5.1 + PowerShell 7)
+    name: install.ps1 + Python scripts (Windows PowerShell 5.1 + PowerShell 7)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: quick_validate and Python unit tests on Windows
+        shell: pwsh
+        run: |
+          Get-ChildItem skills, examples/skills -Directory | ForEach-Object {
+            python skills/skill-creator/scripts/quick_validate.py $_.FullName
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          python -m unittest tests.test_harness_lint tests.test_contracts tests.test_runtime_scripts -v
 
       - name: Scenario tests under Windows PowerShell 5.1
         shell: powershell

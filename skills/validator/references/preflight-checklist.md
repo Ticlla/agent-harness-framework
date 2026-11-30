@@ -16,7 +16,7 @@ If **any** item fails → stop, do not smoke-run, emit a `failed` report with th
    git -C <target> worktree prune
    ```
    Non-fatal: log what was removed, never fail preflight on it.
-0b. **Lint** — run `python3 ../designer/scripts/harness_lint.py design <HARNESS_DESIGN_PATH>` and, in orchestrator-skill mode, `python3 ../designer/scripts/harness_lint.py orchestrator <home>/<orchestrator> --design <HARNESS_DESIGN_PATH>` (detected Python 3 interpreter; the path is relative to this skill's directory). Any `ERROR` → **fail**: failure signal `Trigger: system`, root cause `failed handoff`, suggested mode `instance-only`, target files = the design sections the errors name. Copy `WARN` lines into the report; they never fail preflight.
+0b. **Lint** — run `python3 <designer skill>/scripts/harness_lint.py design <HARNESS_DESIGN_PATH>` and, in orchestrator-skill mode, `python3 <designer skill>/scripts/harness_lint.py orchestrator <home>/<orchestrator> --design <HARNESS_DESIGN_PATH>` (detected Python 3 interpreter; `<designer skill>` = resolved path of the `designer` skill, e.g. `skills/designer` or `~/.claude/skills/designer`). Any `ERROR` → **fail**: failure signal `Trigger: system`, root cause `failed handoff`, suggested mode `instance-only`, target files = the design sections the errors name. Copy `WARN` lines into the report; they never fail preflight.
 1. **Files present** — `<home>/<orchestrator>/` (the orchestrator lint in 0b checks these):
    - `SKILL.md` (with `name` + `description` frontmatter)
    - `assets/workflow.mermaid.md`

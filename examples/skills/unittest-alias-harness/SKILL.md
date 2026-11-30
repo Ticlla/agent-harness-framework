@@ -42,11 +42,11 @@ python3 <skill>/scripts/plan.py summary
 Repeat until `plan.py next` exits 1:
 
 1. `plan.py start <item> --max-attempts 2` — exit 2 means attempts are spent: it is now `blocked`; go to the next item.
-2. Record `<base>`: `git rev-parse HEAD`.
+2. Clean any leftover edits from an interrupted attempt (`python3 <skill>/scripts/revert_item.py HEAD`, keeping `PLAN.md`), then record `<base>`: `git rev-parse HEAD`.
 3. In a **fresh subagent**, load `unittest-alias-fixer` and run `python3 ~/.claude/skills/unittest-alias-fixer/scripts/fix_aliases.py <item>`, passing `<item>` unchanged. The subagent returns its exit code and one line.
 4. Delegate exit **3** (no safe replacement) → `python3 <skill>/scripts/revert_item.py <base>`, then `plan.py set <item> blocked --reason "<delegate's stderr line>"`. Never write a replacement yourself.
 5. Run every gate in **Verification gates** with `<item>`, `<module>` and `<base>` filled.
-6. All pass → `git add -A && git commit -m "Migrate unittest aliases in <item>"`, then `plan.py set <item> done`.
+6. All pass → `git add -A -- . ':!PLAN.md' && { git diff --cached --quiet || git commit -m "Migrate unittest aliases in <item>"; }`, then `plan.py set <item> done`. Nothing staged means a previous attempt already committed this item before the session died — that is not a failure.
 7. A gate fails → `python3 <skill>/scripts/revert_item.py <base>`, `plan.py note <item> "<gate>: <why>"`, back to step 1 for the same item.
 
 ## Retry policy
@@ -92,7 +92,7 @@ Every gate exits non-zero on failure; a failure is never overruled by reading it
 ```bash
 # <item> e.g. tests/test_calc.py · <module> e.g. tests.test_calc · <base> = SHA from step 2
 python3 -W error::DeprecationWarning -m unittest <module>
-for i in 1 2 3; do python3 -W error::DeprecationWarning -m unittest <module> || exit 1; done
+python3 -c "import subprocess, sys; [subprocess.run([sys.executable, '-W', 'error::DeprecationWarning', '-m', 'unittest', '<module>'], check=True) for _ in range(3)]"
 python3 <skill>/scripts/aliases.py check <item>
 python3 <skill>/scripts/assert_parity.py <base> <item>
 python3 <skill>/scripts/scope_lock.py <base> --allow '^tests/' --allow '^PLAN\.md$'

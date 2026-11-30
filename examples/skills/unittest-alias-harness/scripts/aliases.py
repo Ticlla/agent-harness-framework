@@ -32,6 +32,11 @@ def hits(path):
 
 
 def main(argv):
+    # UTF-8 I/O everywhere: on Windows a piped stdin/stdout defaults to the ANSI code page, so
+    # non-ASCII text (§, —, file names) would reach UTF-8 readers (agents, tests) as invalid bytes.
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
     if len(argv) >= 2 and argv[1] == "list":
         proc = subprocess.run(["git", "ls-files", "-z", "--", "tests/*.py"], capture_output=True)
         if proc.returncode != 0:
@@ -43,7 +48,11 @@ def main(argv):
                 print(f)
         return 0
     if len(argv) == 3 and argv[1] == "check":
-        found = hits(argv[2])
+        try:
+            found = hits(argv[2])
+        except OSError as exc:
+            print("aliases.py: %s" % exc, file=sys.stderr)
+            return 2
         for line, name in found:
             print("%s:%d: removed alias %s" % (argv[2], line, name))
         if found:

@@ -22,23 +22,36 @@ import subprocess
 import sys
 
 
-def git_paths(*args):
-    proc = subprocess.run(["git", *args], capture_output=True)
+def git_paths(*args, cwd=None):
+    proc = subprocess.run(["git", *args], cwd=cwd, capture_output=True)
     if proc.returncode != 0:
         raise RuntimeError(proc.stderr.decode("utf-8", "replace").strip())
     return [p.decode("utf-8", "surrogateescape") for p in proc.stdout.split(b"\0") if p]
 
 
 def main(argv=None):
+    # UTF-8 I/O everywhere: on Windows a piped stdin/stdout defaults to the ANSI code page, so
+    # non-ASCII text (§, —, file names) would reach UTF-8 readers (agents, tests) as invalid bytes.
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(prog="scope_lock.py")
     parser.add_argument("base")
     parser.add_argument("--allow", action="append", required=True, help="allowed path regex (repeatable)")
     args = parser.parse_args(argv)
-    allowed = [re.compile(a) for a in args.allow]
+    try:
+        allowed = [re.compile(a) for a in args.allow]
+    except re.error as exc:
+        print("BLOCK: invalid --allow regex: %s" % exc, file=sys.stderr)
+        return 2
 
     try:
-        changed = git_paths("diff", "--name-only", "--no-renames", "-z", args.base)
-        untracked = git_paths("ls-files", "--others", "--exclude-standard", "-z")
+        top_proc = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+        if top_proc.returncode != 0:
+            raise RuntimeError(top_proc.stderr.strip() or "not a git repository")
+        top = top_proc.stdout.strip()
+        changed = git_paths("diff", "--name-only", "--no-renames", "-z", args.base, cwd=top)
+        untracked = git_paths("ls-files", "--others", "--exclude-standard", "--full-name", "-z", cwd=top)
     except RuntimeError as exc:
         print("BLOCK: cannot compute changes since %s: %s" % (args.base, exc))
         return 2
