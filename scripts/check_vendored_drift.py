@@ -132,7 +132,7 @@ def main():
     say("")
     say("This is informational. We own this copy. If you want the fresher content,")
     say("copy it in manually and update the source note in skills/prompt-engineering/PROVENANCE.md:")
-    say(f"  {UPSTREAM_URL.removesuffix('.git')}/tree/{head[:12]}/{UPSTREAM_PATH}")
+    say(f"  {UPSTREAM_URL[:-4] if UPSTREAM_URL.endswith('.git') else UPSTREAM_URL}/tree/{head[:12]}/{UPSTREAM_PATH}")
     return 1
 
 
