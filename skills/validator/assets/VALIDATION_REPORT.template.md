@@ -28,6 +28,7 @@
 ## Smoke-run
 
 - Worktree: {path} (discarded after run)
+- Base SHA (`<base>` for §7 scope gates): {`git -C <wt> rev-parse HEAD` right after creation}
 - Orchestrator executed on item: yes / no
 - Mode: behavioral / rules-only (no run)
 
@@ -37,7 +38,7 @@
 |------|---------|--------|
 | run | {cmd} | pass / fail |
 | flake | {cmd} | pass / fail |
-| scope-lock | `git status --porcelain` … | pass / fail |
+| scope-lock | §7 scope lock vs Base SHA (exit 1 = block) | pass / fail |
 | fidelity-parity (migration only) | {cmd / manual} | pass / fail / n-a |
 
 ## Human sign-off (§8)

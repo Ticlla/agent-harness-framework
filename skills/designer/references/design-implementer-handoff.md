@@ -25,7 +25,7 @@ Designer confirms:
 - [ ] §6 delegate table matches §14 skill-bundle **and** delegation-graph nodes
 - [ ] **Delegate input contract:** for any §6 delegate that **transforms** orchestrator inputs (prepend mention/tag, strip prefix, rewrite paths/URLs, wrap payload), document the contract in §6 (`Input contract` column or bullet per row). §3 must state orchestrator passes runbook/source text **unchanged** unless the design explicitly assigns normalization to the orchestrator (never both orchestrator and delegate).
 - [ ] §7 gate commands are copy-paste-ready (one defined placeholder convention; no concrete/placeholder mix for the same arg)
-- [ ] §7 scope checks catch untracked files (`git status --porcelain`, not `git diff --name-only`)
+- [ ] §7 scope checks exit non-zero on violation and see every change since `<base>` (a SHA recorded before the item's work): untracked files, both sides of a rename, and already-committed changes — `git status --porcelain` alone misses commits and renames, `git diff --name-only` alone misses untracked files (see the template §7 example); §3 states the record-`<base>` step
 - [ ] (harness operates on real repos) §2 names real source/target repo paths; §7 run command + scope-lock path verified against the actual target repo (not invented)
 - [ ] (batch/migration harness) §3 worklist/selection source is deterministic (tag/header/dir/manifest/suite), not "ask the user"
 - [ ] (batch/migration harness) worklist selector verified for completeness across the full tree (not anchored to one suite/dir; count recorded); any ambiguous/unlabeled criterion flagged for human confirmation

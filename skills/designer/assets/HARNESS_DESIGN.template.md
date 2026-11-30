@@ -76,9 +76,15 @@ Commands and checks before the agent may claim completion. Authoring rules:
 - Make commands copy-paste-ready. Use ONE clearly-marked placeholder convention
   (e.g. `<spec-path>`) and define it once; do not mix concrete paths and
   placeholders for the same arg across §7 and the orchestrator SKILL.md.
-- Scope checks must catch UNTRACKED files. Prefer `git status --porcelain`
-  over `git diff --name-only` (the latter misses new/untracked files, so a
-  stray `src/` or unlisted spec can slip a gate).
+- Scope checks must see EVERY change since the work started: untracked files,
+  both sides of a rename, and changes already committed (a delegate or a
+  throwaway commit can leave `git status` clean). Diff against `<base>` — a SHA
+  the orchestrator records with `git rev-parse HEAD` before each item's work
+  (a SHA, not a branch name: a branch can move mid-run) — and add
+  `git ls-files --others --exclude-standard` for untracked files.
+  `git status --porcelain` alone misses committed changes and lets a rename out
+  of scope pass; `git diff --name-only` alone misses untracked files. State the
+  record-`<base>` step in §3 behaviors. See the example below.
 - Derive the run command (real test-runner script + project/flags) and the
   scope-lock path(s) from the ACTUAL target repo found in recon — not a generic
   guess like `tests/`. A wrong scope path blocks every legitimate change.
@@ -87,7 +93,10 @@ Commands and checks before the agent may claim completion. Authoring rules:
   heuristic (target assert count < source check count → flag) may feed §8 review.
 - MACHINE-CHECKED GATES: a gate that expresses a DETERMINISTIC check (count,
   threshold, regex/form, path shape, presence, resolution) MUST be an executable
-  command or a script under scripts/ — never prose for the model to "verify".
+  command or a script under scripts/ that EXITS NON-ZERO WHEN THE CHECK FAILS —
+  never prose for the model to "verify", and never a command that only PRINTS a
+  verdict (`... && echo BLOCK || echo OK` exits 0 either way, so anything that
+  chains gates by exit code treats BLOCK as a pass).
   Prose/manual gates are reserved for HUMAN-JUDGMENT checks (fidelity, brand,
   pedagogy — §8 material). Rationale: a deterministic check written as a
   checklist item is unverifiable at runtime and rots into sign-off theater
@@ -98,10 +107,20 @@ Commands and checks before the agent may claim completion. Authoring rules:
 -->
 
 ```bash
-# Example: run + flake gate + scope check (replace <spec-path>)
+# Example: run + flake gate + scope lock. Placeholders (define once):
+#   <spec-path> = spec under test
+#   <base>      = SHA recorded with `git rev-parse HEAD` before the item's work started
+# Every gate exits non-zero on failure; printing BLOCK/FAIL alone is not a gate.
 npx playwright test <spec-path>
 npx playwright test <spec-path> --repeat-each=5
-git status --porcelain | cut -c4- | grep -vE '^(tests/|fixtures/)' | grep -q . && echo "BLOCK: out-of-scope changes" || echo "OK"
+# Scope lock: exit 1 if anything changed since <base> outside the allowed paths —
+# committed, staged, unstaged or untracked; a rename counts on both sides.
+# A git error (e.g. bad <base>) also fails; safe under `set -euo pipefail`.
+changed="$(git -c core.quotePath=false diff --name-only --no-renames <base>)" || exit 1
+untracked="$(git -c core.quotePath=false ls-files --others --exclude-standard)" || exit 1
+oos="$(printf '%s\n%s\n' "$changed" "$untracked" | grep -vE '^$|^(tests/|fixtures/)' || true)"
+if [ -n "$oos" ]; then printf 'BLOCK: out-of-scope changes:\n%s\n' "$oos"; exit 1; fi
+echo "OK: scope lock"
 ```
 
 ## 8. Human checkpoints

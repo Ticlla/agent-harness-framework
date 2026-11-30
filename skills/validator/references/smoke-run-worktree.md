@@ -19,9 +19,10 @@ Default to a **plain git worktree**. Use a domain-specific worktree skill **only
 
 ## Run
 
-1. Operate **inside the worktree path** — every orchestrator action and every §7 gate runs there.
-2. Run the orchestrator on the single picked item only (not the full worklist).
-3. Honor the §7 authoring gotchas the designer recorded:
+1. **Record `<base>`** — right after creating the worktree, run `git -C <wt> rev-parse HEAD` and keep that SHA (also in the report). It is the `<base>` for the §7 scope-lock gate: diffing against it catches every change the smoke-run makes, committed or not.
+2. Operate **inside the worktree path** — every orchestrator action and every §7 gate runs there.
+3. Run the orchestrator on the single picked item only (not the full worklist).
+4. Honor the §7 authoring gotchas the designer recorded:
    - run from the location §7 specifies (repo root vs worktree),
    - set required env / baseURL (avoid connection-refused against a dead localhost),
    - use the real filter mechanism (flag vs env var; the wrapper may reject `--grep`),

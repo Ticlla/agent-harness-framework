@@ -5,7 +5,7 @@ After `init_skill.py <name> --path skills`, ensure:
 ## Required
 
 - [ ] `SKILL.md` — frontmatter `name` + `description`; workflow; §7 gates; fail-closed; pointer to `references/HARNESS_DESIGN.md`
-- [ ] §7 gates copy-paste-ready: no unresolved `<placeholder>` mixed with concrete paths for the same arg; scope checks use `git status --porcelain` (catches untracked), not `git diff --name-only`
+- [ ] §7 gates copy-paste-ready: no unresolved `<placeholder>` mixed with concrete paths for the same arg; scope checks follow the design's §7 scope-lock shape — diff against the recorded `<base>` SHA **plus** untracked files, exit 1 on violation (`git status --porcelain` alone misses committed changes and renames; `git diff --name-only` alone misses untracked files); every gate exits non-zero on failure
 - [ ] §7 gate command is **verified-runnable**, not just a `package.json` script name. Confirm/state: **where to run it from** (main checkout vs worktree — if the harness mandates a worktree, check the runner doesn't ignore it via `testIgnore` / `**/.worktrees/**`), required **env/baseURL** (scripts often default to localhost / a dev server that must be up → otherwise connection-refused), and the real **filter mechanism** (flag vs env var; wrappers may reject `--grep`). A gate that "exists" but yields "No tests found" or `ECONNREFUSED` is a preflight failure.
 - [ ] `references/harness-spec.md` — operational summary (not full design paste)
 - [ ] `references/skill-delegation.md` — when to load each delegate; **for transform delegates** (send, codemod, path rewrite), one line per delegate on **input contract** (orchestrator passes X unchanged → delegate emits Y)
