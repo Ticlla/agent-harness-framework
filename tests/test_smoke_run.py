@@ -27,12 +27,20 @@ def tool(name, inp): emit({"type": "assistant", "message": {"content": [{"type":
 emit({"type": "system", "subtype": "init"})
 if scenario == "sleep":
     time.sleep(30)
-if scenario in ("loaded", "loaded-namespaced", "loaded-read", "error"):
-    if scenario == "loaded": tool("Skill", {"skill": "demo-harness"})
+if scenario in ("loaded", "loaded-namespaced", "loaded-read", "error", "loaded-writes"):
+    if scenario in ("loaded", "loaded-writes"): tool("Skill", {"skill": "demo-harness"})
     if scenario == "loaded-namespaced": tool("Skill", {"skill": "my-plugin:demo-harness"})
     if scenario == "loaded-read": tool("Read", {"file_path": "/home/u/.claude/skills/demo-harness/SKILL.md"})
     tool("Bash", {"command": "python3 plan.py next"})
     tool("Bash", {"command": "python3 plan.py summary"})
+    if scenario == "loaded-writes":
+        open("PLAN.md", "w").write("| item | status |\n")
+if scenario == "delegate-first":
+    tool("Skill", {"skill": "demo-fixer"})
+    tool("Skill", {"skill": "demo-harness"})
+if scenario == "delegate-after":
+    tool("Skill", {"skill": "demo-harness"})
+    tool("Read", {"file_path": "/home/u/.claude/skills/demo-fixer/SKILL.md"})
 if scenario == "other-skill":
     tool("Skill", {"skill": "demo-harness-v2"})
     tool("Edit", {"file_path": "tests/a.py"})
@@ -57,7 +65,8 @@ class SmokeRunTest(unittest.TestCase):
         env = dict(os.environ, FAKE_SCENARIO=scenario, FAKE_ARGV=str(self.argv_file), PYTHONIOENCODING="cp1252")
         proc = subprocess.run([sys.executable, str(SMOKE), "--wt", str(self.wt), "--skill", "demo-harness",
                                "--request", "migrate the deprecated aliases in this repo",
-                               "--claude", str(self.fake), *extra], capture_output=True, env=env)
+                               "--delegate", "demo-fixer", "--claude", str(self.fake), *extra],
+                              capture_output=True, env=env)
         return proc.returncode, proc.stdout.decode("utf-8") + proc.stderr.decode("utf-8")
 
     def test_loaded_by_name_passes_and_writes_transcript(self):
@@ -83,6 +92,35 @@ class SmokeRunTest(unittest.TestCase):
         rc, out = self.run_smoke("other-skill")
         self.assertEqual(rc, 1, out)
         self.assertIn("Orchestrator loaded by name: NO", out)
+
+    def test_delegate_loaded_first_is_a_bypass(self):
+        rc, out = self.run_smoke("delegate-first")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("Orchestrator loaded by name: NO — delegate demo-fixer loaded first", out)
+
+    def test_delegate_loaded_by_the_orchestrator_passes(self):
+        rc, out = self.run_smoke("delegate-after")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("Orchestrator loaded by name: yes", out)
+
+    def git_worktree(self):
+        run = lambda *a: subprocess.run(["git", "-C", str(self.wt)] + list(a), check=True, capture_output=True)
+        run("init", "-q")
+        (self.wt / "a.txt").write_text("a\n", encoding="utf-8")
+        run("add", "-A")
+        run("-c", "user.name=t", "-c", "user.email=t@localhost", "commit", "-qm", "base")
+
+    def test_no_work_in_a_git_worktree_fails(self):
+        self.git_worktree()
+        rc, out = self.run_smoke("loaded")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("Work done: none", out)
+
+    def test_work_in_a_git_worktree_passes(self):
+        self.git_worktree()
+        rc, out = self.run_smoke("loaded-writes")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("Work done: 0 commit(s), 1 uncommitted path(s)", out)
 
     def test_session_error_fails(self):
         rc, out = self.run_smoke("error")

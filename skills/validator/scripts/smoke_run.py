@@ -10,7 +10,8 @@ session actually did.
 
 Usage:
     python3 smoke_run.py --wt <worktree> --skill <orchestrator-name> --request "<user request>"
-                         [--model sonnet] [--timeout 1800] [--transcript PATH] [--claude CMD]
+                         [--delegate <name> ...] [--model sonnet] [--timeout 1800]
+                         [--transcript PATH] [--claude CMD]
 
 Defaults: transcript at <wt>.transcript.jsonl (next to the worktree, outside its git
 tree, matched by the preflight sweep glob /tmp/hv-<orchestrator>-*); model from the
@@ -20,9 +21,19 @@ The session may read, edit and run commands (it must, to do the work) but can ne
 push: `git push` and `gh` are denied. It runs with --no-session-persistence and
 --strict-mcp-config (no MCP servers).
 
+The request must scope the run by count ("only the first 2 items of the plan"), never by
+naming items: named files read as per-file work and route to the delegate. Pass each §6
+delegate with --delegate: a session that loads a delegate BEFORE the orchestrator used it
+directly, bypassing the plan, the gates and the commits, and fails. Nobody answers a
+headless session, so the request also carries the operator's pre-authorizations (see
+references/smoke-run-worktree.md); a session that still stops to ask and leaves the
+worktree untouched (no commit, no change) fails with "Work done: none".
+
 Exit codes:
-    0  the session finished and loaded the orchestrator skill by name
-    1  it did not load the orchestrator (trigger failure), ended with an error, or timed out
+    0  the session finished, loaded the orchestrator by name before any delegate, and
+       changed the worktree (a commit or a working-tree change)
+    1  it did not load the orchestrator (trigger failure), loaded a delegate first (bypass),
+       did no work, ended with an error, or timed out
     2  usage error, worktree missing, or the claude CLI is not available
 Stdlib only, Python 3.8+. Needs Claude Code (`claude`) on PATH: in other runtimes the
 validator falls back to an in-session run and records that in the report.
@@ -52,9 +63,30 @@ def loaded(event_tool, name):
     return False
 
 
-def summarize(transcript_lines, name):
+def git(wt, *args):
+    """Output of a git command in wt, or None when wt is not a git work tree / git fails."""
+    try:
+        proc = subprocess.run(["git", "-C", str(wt)] + list(args), stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL)
+    except OSError:
+        return None
+    return proc.stdout.decode("utf-8", "replace") if proc.returncode == 0 else None
+
+
+def work_done(wt, head_before):
+    """(commits, changed paths) since head_before, or None when wt is not a git work tree."""
+    if head_before is None:
+        return None
+    commits = git(wt, "rev-list", "--count", "%s..HEAD" % head_before)
+    status = git(wt, "status", "--porcelain", "--untracked-files=all")
+    if commits is None or status is None:
+        return None
+    return int(commits.strip() or 0), len([l for l in status.splitlines() if l.strip()])
+
+
+def summarize(transcript_lines, name, delegates=()):
     """Parse stream-json lines into a summary dict."""
-    tools, skills, result, hit = {}, [], None, False
+    tools, skills, result, hit, bypass = {}, [], None, False, None
     for line in transcript_lines:
         line = line.strip()
         if not line:
@@ -70,11 +102,14 @@ def summarize(transcript_lines, name):
                 tools[item.get("name", "?")] = tools.get(item.get("name", "?"), 0) + 1
                 if item.get("name") == "Skill":
                     skills.append(str((item.get("input") or {}).get("skill", "")))
+                if not hit and bypass is None:
+                    bypass = next((d for d in delegates if loaded(item, d)), None)
                 hit = hit or loaded(item, name)
         elif event.get("type") == "result":
             result = event
     return {
         "orchestrator_loaded": hit,
+        "delegate_first": bypass,
         "skills_loaded": skills,
         "tool_calls": tools,
         "finished": result is not None,
@@ -93,6 +128,8 @@ def main(argv=None):
     parser.add_argument("--wt", required=True, type=Path, help="throwaway worktree (cwd of the session)")
     parser.add_argument("--skill", required=True, help="orchestrator skill name that must be loaded")
     parser.add_argument("--request", required=True, help="natural user request, e.g. the §13 trigger phrase")
+    parser.add_argument("--delegate", action="append", default=[],
+                        help="§6 delegate skill name; loading it before the orchestrator fails (repeatable)")
     parser.add_argument("--model", default=None)
     parser.add_argument("--timeout", type=int, default=1800, help="seconds (default 1800)")
     parser.add_argument("--transcript", type=Path, default=None)
@@ -119,6 +156,8 @@ def main(argv=None):
     # Allow a nested `claude -p` when the validator itself runs inside Claude Code.
     env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"}
 
+    head = git(args.wt, "rev-parse", "HEAD")
+    head_before = head.strip() if head else None
     timed_out = False
     with open(str(transcript), "w", encoding="utf-8") as out:
         try:
@@ -129,13 +168,23 @@ def main(argv=None):
             timed_out, exit_code, stderr = True, None, ""
 
     lines = transcript.read_text(encoding="utf-8").splitlines()
-    s = summarize(lines, args.skill)
+    s = summarize(lines, args.skill, args.delegate)
+    work = work_done(args.wt, head_before)
     print("Session: independent (claude -p%s), cwd %s" % (", model %s" % args.model if args.model else "", args.wt))
     print("Transcript: %s" % transcript)
-    print("Orchestrator loaded by name: %s" % ("yes" if s["orchestrator_loaded"] else "NO"))
+    if s["delegate_first"]:
+        print("Orchestrator loaded by name: NO — delegate %s loaded first (harness bypassed)" % s["delegate_first"])
+    else:
+        print("Orchestrator loaded by name: %s" % ("yes" if s["orchestrator_loaded"] else "NO"))
     print("Skills loaded: %s" % (", ".join(s["skills_loaded"]) or "none"))
     print("Tool calls: %s" % (", ".join("%s×%d" % kv for kv in sorted(s["tool_calls"].items())) or "none"))
     print("Turns: %s · cost (est.): %s" % (s["num_turns"], "$%.2f" % s["cost_usd"] if s["cost_usd"] else "n/a"))
+    if work is None:
+        print("Work done: n/a (not a git worktree)")
+    elif work == (0, 0):
+        print("Work done: none — no commit and no change in the worktree (did the session stop to ask?)")
+    else:
+        print("Work done: %d commit(s), %d uncommitted path(s)" % work)
     if timed_out:
         print("Ended: TIMEOUT after %ss" % args.timeout)
     elif not s["finished"] or s["is_error"]:
@@ -145,7 +194,8 @@ def main(argv=None):
     if s["final_message"]:
         print("Final message: %s" % s["final_message"])
 
-    ok = s["orchestrator_loaded"] and s["finished"] and not s["is_error"] and not timed_out
+    ok = (s["orchestrator_loaded"] and not s["delegate_first"] and s["finished"] and not s["is_error"]
+          and not timed_out and work != (0, 0))
     return 0 if ok else 1
 
 
