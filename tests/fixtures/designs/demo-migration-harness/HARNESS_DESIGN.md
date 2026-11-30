@@ -2,7 +2,7 @@
 
 > **Output path:** `harness-designs/demo-migration-harness/HARNESS_DESIGN.md`
 > Harness architecture for: **Migrate every Jest spec in a demo app to Vitest**
-> Domain profile: **test** (migration/porting sub-type) | Runtime: **Claude Code**
+> Domain profile: **migration**
 > Designed: 2026-11-29
 
 Test fixture for `skills/designer/scripts/harness_lint.py`: a small but complete
@@ -18,9 +18,12 @@ assertions it had under Jest; Jest is no longer referenced.
 
 | Dimension | Choice |
 |-----------|--------|
-| Primary domain | test (migration) |
+| Primary domain | migration |
+| Target runtime | Claude Code |
+| Batch shape | batch |
 | Source repo(s) (read) | `../demo-app` @ `main` |
 | Target repo(s) (write) | `../demo-app` @ `main` (one branch per item) |
+| Worktree bootstrap | `npm ci` |
 | Risk tolerance | low |
 | Autonomy level | execute-with-gates |
 | Session length | multi-session |

@@ -7,6 +7,7 @@ code (or passes, for the warning-only and rules-only cases).
 Run: python3 -m unittest discover -s tests -v   (stdlib only, Python 3.8+)
 """
 
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -21,8 +22,8 @@ NAME = "demo-migration-harness"
 BASE = FIXTURE.read_text(encoding="utf-8")
 
 
-def run_lint(path):
-    proc = subprocess.run([sys.executable, str(LINT), "design", str(path)],
+def run_lint(path, *extra, cmd="design"):
+    proc = subprocess.run([sys.executable, str(LINT), cmd, str(path), *map(str, extra)],
                           capture_output=True, text=True, encoding="utf-8")
     return proc.returncode, proc.stdout + proc.stderr
 
@@ -136,9 +137,203 @@ class HarnessLintTest(unittest.TestCase):
         text = BASE[:start] + "## 7. Verification & completion gates\n\nRun the tests.\n\n" + BASE[end:]
         self.assert_fails_with(self.lint_variant(text), "E-S7-NO-GATE")
 
+    def test_unchosen_batch_shape(self):
+        self.assert_fails_with(self.lint_variant(self.replace("| Batch shape | batch |", "| Batch shape | batch / single |")),
+                               "E-S2-FIELD")
+
+    def test_missing_target_runtime(self):
+        self.assert_fails_with(self.lint_variant(self.replace("| Target runtime | Claude Code |\n", "")), "E-S2-FIELD")
+
     def test_usage_error_exits_2(self):
         proc = subprocess.run([sys.executable, str(LINT)], capture_output=True, text=True)
         self.assertEqual(proc.returncode, 2)
+
+
+EXAMPLE_DESIGN = REPO / "harness-designs" / "unittest-alias-harness" / "HARNESS_DESIGN.md"
+EXAMPLE_ORCH = REPO / "examples" / "skills" / "unittest-alias-harness"
+REPORT_TEMPLATE = REPO / "skills" / "validator" / "assets" / "VALIDATION_REPORT.template.md"
+
+
+class OrchestratorLintTest(unittest.TestCase):
+    """`harness_lint.py orchestrator` against copies of the worked example's orchestrator."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def copy(self, folder="unittest-alias-harness"):
+        dst = Path(self.tmp.name) / folder
+        shutil.copytree(str(EXAMPLE_ORCH), str(dst))
+        return dst
+
+    def lint(self, skill_dir):
+        return run_lint(skill_dir, "--design", EXAMPLE_DESIGN, cmd="orchestrator")
+
+    def edit(self, path, old, new):
+        text = path.read_text(encoding="utf-8")
+        self.assertIn(old, text)
+        path.write_text(text.replace(old, new, 1), encoding="utf-8")
+
+    def assert_fails_with(self, result, code):
+        rc, out = result
+        self.assertEqual(rc, 1, out)
+        self.assertIn("ERROR " + code, out)
+
+    def test_example_passes(self):
+        rc, out = self.lint(EXAMPLE_ORCH)
+        self.assertEqual(rc, 0, out)
+        self.assertNotIn("WARN", out)
+
+    def test_example_design_passes(self):
+        rc, out = run_lint(EXAMPLE_DESIGN)
+        self.assertEqual(rc, 0, out)
+
+    def test_missing_required_section(self):
+        d = self.copy()
+        self.edit(d / "SKILL.md", "## Retry policy", "## Retries")
+        self.assert_fails_with(self.lint(d), "E-ORCH-SECTION")
+
+    def test_name_differs_from_folder(self):
+        self.assert_fails_with(self.lint(self.copy("other-harness")), "E-ORCH-NAME")
+
+    def test_hand_edited_generated_copy(self):
+        d = self.copy()
+        self.edit(d / "references" / "HARNESS_DESIGN.md", "Max 2 attempts", "Max 5 attempts")
+        self.assert_fails_with(self.lint(d), "E-ORCH-DRIFT")
+
+    def test_generated_copy_without_banner(self):
+        d = self.copy()
+        copy = d / "references" / "HARNESS_DESIGN.md"
+        copy.write_text(copy.read_text(encoding="utf-8").split("\n", 1)[1], encoding="utf-8")
+        self.assert_fails_with(self.lint(d), "E-ORCH-DRIFT")
+
+    def test_embedded_batch_flow_drift(self):
+        d = self.copy()
+        self.edit(d / "SKILL.md", "Pass -->|no| Revert[revert_item.py to base] --> Loop", "Pass -->|no| Work")
+        self.assert_fails_with(self.lint(d), "E-ORCH-DRIFT")
+
+    def test_delegate_missing_from_skill_delegation(self):
+        d = self.copy()
+        path = d / "references" / "skill-delegation.md"
+        path.write_text(path.read_text(encoding="utf-8").replace("unittest-alias-fixer", "the fixer"), encoding="utf-8")
+        self.assert_fails_with(self.lint(d), "E-ORCH-DELEGATE")
+
+    def test_referenced_script_missing(self):
+        d = self.copy()
+        (d / "scripts" / "assert_parity.py").unlink()
+        self.assert_fails_with(self.lint(d), "E-ORCH-SCRIPT")
+
+    def test_leftover_placeholder(self):
+        d = self.copy()
+        self.edit(d / "SKILL.md", "## Retry policy", "## Retry policy\n\n{MAX_ATTEMPTS} attempts.")
+        self.assert_fails_with(self.lint(d), "E-PLACEHOLDER")
+
+    def test_print_only_gate(self):
+        d = self.copy()
+        self.edit(d / "SKILL.md", "python3 <skill>/scripts/aliases.py check <item>",
+                  "grep -q assertEquals <item> && echo BLOCK || echo OK")
+        self.assert_fails_with(self.lint(d), "E-PRINT-GATE")
+
+
+class ReportLintTest(unittest.TestCase):
+    """`harness_lint.py report` and `hash`."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.design = Path(self.tmp.name) / "unittest-alias-harness" / "HARNESS_DESIGN.md"
+        self.design.parent.mkdir()
+        self.design.write_text(EXAMPLE_DESIGN.read_text(encoding="utf-8"), encoding="utf-8")
+        self.hash = subprocess.run([sys.executable, str(LINT), "hash", str(self.design)],
+                                   capture_output=True, text=True).stdout.strip()
+
+    def report(self, status="validated", gate="pass", box="x", extra=""):
+        return "\n".join([
+            "# VALIDATION_REPORT — unittest-alias-harness",
+            "",
+            "> Validated: 2026-11-30",
+            "> Orchestrator: unittest-alias-harness",
+            "> Design: harness-designs/unittest-alias-harness/HARNESS_DESIGN.md",
+            "> Design version validated: Version 1 @ " + self.hash,
+            "> Round: 1",
+            "> Status: " + status,
+            "> Mode: orchestrator skill",
+            "> Scope: two items — batch-boundary smoke. Full-batch behavior NOT exercised.",
+            "",
+            "## Preflight (light, fail-fast)",
+            "",
+            "- [%s] 0b harness_lint design + orchestrator exit 0" % box,
+            "",
+            "## Gate results (§7)",
+            "",
+            "| Gate | Command | Result |",
+            "|------|---------|--------|",
+            "| run | python3 -m unittest tests.test_calc | %s |" % gate,
+            "| fidelity-parity (migration only) | assert_parity.py | n-a |",
+            "",
+            "## Prompt audit",
+            "",
+            "Prompt audit: n/a — skipped",
+            "",
+            "## Human sign-off (§8)",
+            "",
+            "- [%s] Operator: gates passed + output looks correct — Ada, 2026-11-30" % box,
+            extra,
+        ])
+
+    def lint(self, text):
+        path = Path(self.tmp.name) / "VALIDATION_REPORT.md"
+        path.write_text(text, encoding="utf-8")
+        return run_lint(path, "--design", self.design, cmd="report")
+
+    def assert_fails_with(self, result, code):
+        rc, out = result
+        self.assertEqual(rc, 1, out)
+        self.assertIn("ERROR " + code, out)
+
+    def test_valid_report_passes(self):
+        rc, out = self.lint(self.report())
+        self.assertEqual(rc, 0, out)
+
+    def test_hash_ignores_generated_banner(self):
+        copy = EXAMPLE_ORCH / "references" / "HARNESS_DESIGN.md"
+        got = subprocess.run([sys.executable, str(LINT), "hash", str(copy)], capture_output=True, text=True).stdout.strip()
+        self.assertEqual(got, self.hash)
+        self.assertRegex(self.hash, r"^sha256:[0-9a-f]{12}$")
+
+    def test_design_edit_makes_validated_report_stale(self):
+        self.design.write_text(self.design.read_text(encoding="utf-8") + "\nchanged\n", encoding="utf-8")
+        self.assert_fails_with(self.lint(self.report()), "E-REPORT-STALE")
+
+    def test_validated_with_failed_gate(self):
+        self.assert_fails_with(self.lint(self.report(gate="fail")), "E-REPORT-STATUS")
+
+    def test_validated_with_unticked_signoff(self):
+        self.assert_fails_with(self.lint(self.report(box=" ")), "E-REPORT-STATUS")
+
+    def test_unchosen_gate_result(self):
+        self.assert_fails_with(self.lint(self.report(gate="pass / fail")), "E-REPORT-GATE")
+
+    def test_failed_without_failure_signal(self):
+        self.assert_fails_with(self.lint(self.report(status="failed", gate="fail")), "E-REPORT-STATUS")
+
+    def test_failed_with_unknown_root_cause(self):
+        signal = ("\n## Failure signal (only if Status = failed — delete this section otherwise)\n\n"
+                  "- Trigger: system\n- Root cause: meta gap\n- Suggested mode: meta\n- Target files: SKILL.md\n")
+        self.assert_fails_with(self.lint(self.report(status="failed", gate="fail", extra=signal)), "E-REPORT-SIGNAL")
+
+    def test_failed_report_with_valid_signal_passes(self):
+        signal = ("\n## Failure signal (only if Status = failed — delete this section otherwise)\n\n"
+                  "- Trigger: system\n- Root cause: runtime mismatch\n- Suggested mode: instance-only\n"
+                  "- Target files: harness-designs/unittest-alias-harness/HARNESS_DESIGN.md\n")
+        rc, out = self.lint(self.report(status="failed", gate="fail", extra=signal))
+        self.assertEqual(rc, 0, out)
+
+    def test_unfilled_template_fails(self):
+        rc, out = run_lint(REPORT_TEMPLATE, cmd="report")
+        self.assertEqual(rc, 1, out)
+        for code in ("E-REPORT-FIELD", "E-PLACEHOLDER"):
+            self.assertIn("ERROR " + code, out)
 
 
 if __name__ == "__main__":

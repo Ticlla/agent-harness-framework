@@ -15,14 +15,14 @@ Domain delegate skills (e.g. `code-review`, `generate-req-doc`) live in a siblin
 | `skill-creator` | Guide for creating effective skills. Use when creating a new skill or updating an existing skill that extends capabilities with specialized knowledge, workflows, or tool integrations. Used by `implementer` to init and package orchestrator skills. |
 | `prompt-engineering` | **Vendored** advisory skill (see `skills/prompt-engineering/PROVENANCE.md`) — universal prompt-engineering techniques, an 8-dimension prompt-audit checklist, model-specific guides (Claude/Fable 5, GPT-5/5.6, Gemini 3), and a failure taxonomy. Consulted on demand by `designer` (crafting/auditing the orchestrator prompt), `validator` (prompt-audit dimension), and `enhancer` (failure→prompt-fix mapping); not a hard dependency. |
 
-Built orchestrator instances have migrated to standalone repos (siblings): `harness-study` → `harness-study-pipeline`; `notebooklm-study-pack` → `notebooklm-harness-framework`.
+Worked example: `examples/` (orchestrator `unittest-alias-harness` + delegate `unittest-alias-fixer` + demo target repo; design in `harness-designs/unittest-alias-harness/`). Earlier built instances live in standalone sibling repos: `harness-study` → `harness-study-pipeline`; `notebooklm-study-pack` → `notebooklm-harness-framework`.
 
 ## Loading strategy
 
 1. Match the task to a skill in the table above.
 2. Load `skills/<skill-name>/SKILL.md`.
 3. Load `references/` files only when the skill directs you to.
-4. For delegate skills, load from the path in the harness design §6 (typically `../<domain-repo>/skills/<name>/SKILL.md`).
+4. Delegate skills load by name from the runtime's skills dir; the design §6 records the resolved path (`skills/designer/references/delegate-resolution.md`). A sibling repo is only where you find and install them.
 
 ## Documentation
 
@@ -32,6 +32,7 @@ Built orchestrator instances have migrated to standalone repos (siblings): `harn
 | [docs/harness-framework/what-is-a-harness.md](docs/harness-framework/what-is-a-harness.md) | Skill vs harness |
 | [docs/harness-framework/should-i-use-this.md](docs/harness-framework/should-i-use-this.md) | Three-question decision rule |
 | [harness-designs/README.md](harness-designs/README.md) | Design catalog |
+| [examples/README.md](examples/README.md) | Worked example, end to end |
 
 ## Pipeline order
 

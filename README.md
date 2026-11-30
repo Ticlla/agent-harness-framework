@@ -80,29 +80,40 @@ See [docs/harness-framework/runtime.mmd](docs/harness-framework/runtime.mmd) and
 ## Repository layout
 
 ```text
-skills/                  Meta-skills + skill-creator
+skills/                  Meta-skills + skill-creator + vendored prompt-engineering
 harness-designs/         Canonical designs + validation reports (catalog in README.md)
-docs/harness-framework/   Onboarding docs, diagrams, visual HTML guide
+examples/                Worked example: orchestrator + delegate skills + demo target repo
+tests/                   harness_lint, contract-drift, installer and example end-to-end tests
+docs/harness-framework/  Onboarding docs, diagrams, visual HTML guide
 ```
 
-Orchestrator **runtime skills** may be authored here or in another repo — §13 **Orchestrator home** in each `HARNESS_DESIGN.md` records where the implementer scaffolds. **Delegate skills** resolve **by name from the install dir** (`~/.claude/skills` / `~/.cursor/skills`) — sibling `../*/skills/` repos are for **discovery only**: install or symlink a delegate into the install dir and record that resolved path in the design §6.
+Orchestrator **runtime skills** may be authored here or in another repo — §13 **Orchestrator home** in each `HARNESS_DESIGN.md` records where the implementer scaffolds. **Delegate skills** resolve **by name from the target runtime's skills roots** (e.g. `~/.claude/skills`) — sibling `../*/skills/` repos are for **discovery only**: install or symlink a delegate into a root and record that resolved path in the design §6. Single source: [`skills/designer/references/delegate-resolution.md`](skills/designer/references/delegate-resolution.md).
 
-## Environment variables
+## Invocation parameters
 
-| Variable | Purpose |
-|----------|---------|
-| `HARNESS_DESIGN_PATH` | Override path to `HARNESS_DESIGN.md` for implementer/validator/enhancer |
+Meta-skills are prompts, so these are values you state when loading a skill (e.g. "Load implementer with `HARNESS_DESIGN_PATH=…`"), not shell environment variables.
+
+| Parameter | Purpose |
+|-----------|---------|
+| `HARNESS_DESIGN_PATH` | Which design implementer/validator/enhancer work on — always `harness-designs/<orchestrator>/HARNESS_DESIGN.md` |
+| `UPDATE_IN_PLACE=true` | Implementer updates an existing orchestrator without asking (set by the enhancer repair loop) |
+
+## Worked example
+
+[`examples/`](examples/README.md) holds a complete, CI-tested harness: the design [`harness-designs/unittest-alias-harness/`](harness-designs/unittest-alias-harness/HARNESS_DESIGN.md), its orchestrator and delegate skills, and a small target repo. `tests/test_example_e2e.py` replays the orchestrator's documented commands end to end — worklist, `PLAN.md` state, bounded retries, `blocked` on an item that has no safe conversion, resume, every gate (including proof that each can fail) and worktree teardown.
 
 ## Validate & test
 
 ```bash
 python3 skills/skill-creator/scripts/quick_validate.py skills/designer   # each skill you touched
 python3 skills/designer/scripts/harness_lint.py design harness-designs/<orch>/HARNESS_DESIGN.md
-python3 -m unittest discover -s tests -v   # harness_lint against fixtures + the raw template
+python3 skills/designer/scripts/harness_lint.py orchestrator <home>/<orch> --design harness-designs/<orch>/HARNESS_DESIGN.md
+python3 skills/designer/scripts/harness_lint.py report harness-designs/<orch>/VALIDATION_REPORT.md --design harness-designs/<orch>/HARNESS_DESIGN.md
+python3 -m unittest discover -s tests -v   # lint, contract drift, worked-example end to end
 bash tests/test_install.sh                 # install.sh scenarios (temp dirs only)
 ```
 
-`harness_lint.py` machine-checks the deterministic parts of a design (sections, §13 fields, name = folder, §14 diagrams vs §6 delegates, install-dir paths, placeholders, print-only gates); `designer` runs it before handoff and `validator` in preflight. [CI](.github/workflows/ci.yml) runs all of the above on Python 3.8 and 3.12, plus shellcheck and the `install.ps1` scenarios (`tests/test_install.ps1`) under Windows PowerShell 5.1 and PowerShell 7.
+`harness_lint.py` machine-checks the deterministic parts of a design (sections, §13 fields, name = folder, §14 diagrams vs §6 delegates, resolved delegate paths, placeholders, print-only gates); `designer` runs it before handoff, `implementer` on the built orchestrator, `validator` in preflight and on its report (a `validated` report goes stale automatically when the design's content hash changes). [CI](.github/workflows/ci.yml) runs all of the above on Python 3.8 and 3.12, plus shellcheck and the `install.ps1` scenarios (`tests/test_install.ps1`) under Windows PowerShell 5.1 and PowerShell 7.
 
 ## Installing skills locally
 
@@ -171,7 +182,7 @@ Also install domain skills from your sibling delegate repo when a harness refere
 
 | Repo | Contents |
 |------|----------|
-| Sibling `*/skills/` repo | Domain skills used as harness delegates (path recorded in each design §6) |
+| Sibling `*/skills/` repo | Domain skills used as harness delegates — install them into your runtime's skills dir; §6 records the resolved path |
 | Target app repos | Optional home for built orchestrator skills (§13) |
 
 ## Contributing

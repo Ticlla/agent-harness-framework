@@ -25,15 +25,20 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
 
-      - name: quick_validate every skill
+      - name: quick_validate every skill (framework + example)
         run: |
-          for s in skills/*/; do
+          for s in skills/*/ examples/skills/*/; do
             printf '%s: ' "$s"
             python skills/skill-creator/scripts/quick_validate.py "$s"
           done
 
-      - name: harness_lint tests (fixtures + template)
+      - name: Unit, contract-drift and example end-to-end tests
         run: python -m unittest discover -s tests -v
+
+      - name: harness_lint the example orchestrator
+        run: |
+          python skills/designer/scripts/harness_lint.py orchestrator examples/skills/unittest-alias-harness \
+            --design harness-designs/unittest-alias-harness/HARNESS_DESIGN.md
 
       - name: harness_lint every catalog design
         run: |
@@ -43,7 +48,7 @@ jobs:
           python skills/designer/scripts/harness_lint.py design "${designs[@]}"
 
       - name: Python scripts compile
-        run: python -m py_compile scripts/*.py skills/*/scripts/*.py
+        run: python -m py_compile scripts/*.py skills/*/scripts/*.py skills/implementer/assets/scripts/*.py examples/skills/*/scripts/*.py
 
       - name: install.sh scenario tests
         run: bash tests/test_install.sh
