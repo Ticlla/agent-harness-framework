@@ -7,6 +7,7 @@ Run: python3 -m unittest tests.test_runtime_scripts -v   (stdlib only, Python 3.
 """
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -180,6 +181,23 @@ class ScopeLockScriptTest(unittest.TestCase):
     def test_invalid_regex_exits_2(self):
         proc = run_py(SCOPE_PY, self.base, "--allow", "[unclosed", cwd=self.repo)
         self.assertEqual(proc.returncode, 2)
+
+
+
+class Utf8OutputTest(unittest.TestCase):
+    """Windows pipes default to the ANSI code page; the scripts must still write UTF-8."""
+
+    def test_plan_summary_is_utf8_with_ansi_pipe_encoding(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(os.environ, PYTHONIOENCODING="cp1252")
+
+            def plan(*args):
+                return subprocess.run([sys.executable, str(PLAN_PY), *args], cwd=tmp, capture_output=True, env=env)
+
+            self.assertEqual(plan("init", "tests/ü.py").returncode, 0)
+            self.assertEqual(plan("set", "tests/ü.py", "blocked", "--reason", "no equivalent").returncode, 0)
+            out = plan("summary").stdout.decode("utf-8")
+            self.assertIn("blocked: tests/ü.py — no equivalent", out)
 
 
 if __name__ == "__main__":

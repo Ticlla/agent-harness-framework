@@ -46,7 +46,7 @@ Repeat until `plan.py next` exits 1:
 3. In a **fresh subagent**, load `unittest-alias-fixer` and run `python3 ~/.claude/skills/unittest-alias-fixer/scripts/fix_aliases.py <item>`, passing `<item>` unchanged. The subagent returns its exit code and one line.
 4. Delegate exit **3** (no safe replacement) → `python3 <skill>/scripts/revert_item.py <base>`, then `plan.py set <item> blocked --reason "<delegate's stderr line>"`. Never write a replacement yourself.
 5. Run every gate in **Verification gates** with `<item>`, `<module>` and `<base>` filled.
-6. All pass → `git add -A -- . ':!PLAN.md' && git commit -m "Migrate unittest aliases in <item>"`, then `plan.py set <item> done`.
+6. All pass → `git add -A -- . ':!PLAN.md' && { git diff --cached --quiet || git commit -m "Migrate unittest aliases in <item>"; }`, then `plan.py set <item> done`. Nothing staged means a previous attempt already committed this item before the session died — that is not a failure.
 7. A gate fails → `python3 <skill>/scripts/revert_item.py <base>`, `plan.py note <item> "<gate>: <why>"`, back to step 1 for the same item.
 
 ## Retry policy

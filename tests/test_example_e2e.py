@@ -86,8 +86,11 @@ class ExampleEndToEnd(unittest.TestCase):
             assert proc.returncode == 0, "%s: %s" % (step, proc.stderr)
         cls.base0 = git(cls.wt, "rev-parse", "HEAD")
 
-        cls.gates = bash_lines((ORCH / "SKILL.md").read_text(encoding="utf-8"), "Verification gates")
+        skill_md = (ORCH / "SKILL.md").read_text(encoding="utf-8")
+        cls.gates = bash_lines(skill_md, "Verification gates")
         assert len(cls.gates) >= 5, cls.gates
+        # The per-item commit, exactly as the orchestrator SKILL.md documents it (step "All pass").
+        cls.commit_cmd = re.search(r"All pass → `([^`]+)`", skill_md).group(1)
         cls.log = []
 
         # Session 1 is interrupted mid-item (leaving dirty partial edits); session 2 resumes and cleans them.
@@ -160,8 +163,8 @@ class ExampleEndToEnd(unittest.TestCase):
                     failed = gate
                     break
             if failed is None:
-                git(cls.wt, "add", "-A", "--", ".", ":!PLAN.md")
-                git(cls.wt, "commit", "-q", "-m", "Migrate unittest aliases in %s" % item)
+                commit = sh(cls.fill_gate(cls.commit_cmd, item, base), cls.wt)
+                assert commit.returncode == 0, commit.stdout + commit.stderr
                 cls.plan("set", item, "done")
                 cls.log.append((item, "done"))
             else:
@@ -256,6 +259,36 @@ class ExampleEndToEnd(unittest.TestCase):
             git(self.target, "worktree", "remove", "--force", str(wt2))
 
     # --- teardown, as documented (isolated worktree, order-independent) -------
+
+    def test_crash_after_commit_before_done_resumes_cleanly(self):
+        # The session dies between the item's commit and `plan.py set done`. On resume nothing is
+        # left to commit; the documented commit command must treat that as success, not failure.
+        wt2 = self.tmp / "hv-unittest-alias-harness-commit-crash"
+        git(self.target, "worktree", "add", "-q", "--detach", str(wt2), "main")
+        try:
+            item = "tests/test_calc.py"
+
+            def plan(*args):
+                return self.script("plan.py", *args, cwd=wt2)
+
+            def attempt():
+                self.assertEqual(plan("start", item, "--max-attempts", MAX_ATTEMPTS).returncode, 0)
+                self.assertEqual(self.script("revert_item.py", "HEAD", cwd=wt2).returncode, 0)
+                base = git(wt2, "rev-parse", "HEAD")
+                subprocess.run([sys.executable, str(FIXER), item], cwd=str(wt2), check=True, capture_output=True)
+                for gate in self.gates:
+                    self.assertEqual(sh(self.fill_gate(gate, item, base), wt2).returncode, 0, gate)
+                return sh(self.fill_gate(self.commit_cmd, item, base), wt2)
+
+            self.assertEqual(plan("init", item).returncode, 0)
+            first = attempt()                      # commit lands; the session dies before `set done`
+            self.assertEqual(first.returncode, 0, first.stdout + first.stderr)
+            second = attempt()                     # resumed attempt: nothing staged
+            self.assertEqual(second.returncode, 0, second.stdout + second.stderr)
+            self.assertEqual(plan("set", item, "done").returncode, 0)
+            self.assertEqual(git(wt2, "rev-list", "--count", "main..HEAD"), "1")
+        finally:
+            git(self.target, "worktree", "remove", "--force", str(wt2))
 
     def test_documented_teardown_leaves_target_clean(self):
         wt_td = self.tmp / "hv-unittest-alias-harness-teardown"

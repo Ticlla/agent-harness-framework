@@ -23,6 +23,11 @@ def git(*args, cwd=None):
 
 
 def main(argv=None):
+    # UTF-8 I/O everywhere: on Windows a piped stdin/stdout defaults to the ANSI code page, so
+    # non-ASCII text (§, —, file names) would reach UTF-8 readers (agents, tests) as invalid bytes.
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(prog="revert_item.py")
     parser.add_argument("base")
     parser.add_argument("--keep", action="append", default=None,

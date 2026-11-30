@@ -15,6 +15,7 @@ Run: python3 -m unittest tests.test_contracts -v     (stdlib only)
 """
 
 import re
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -25,10 +26,11 @@ EXCLUDE = ("skills/prompt-engineering/", "skills/skill-creator/", "docs/codex_fe
 
 
 def maintained(*suffixes):
-    for path in sorted(REPO.rglob("*")):
-        rel = path.relative_to(REPO).as_posix()
-        if (path.is_file() and path.suffix in suffixes and not rel.startswith(".git/")
-                and not any(rel.startswith(e) for e in EXCLUDE)):
+    """Git-tracked files only: untracked local tool folders are not the repo's prose."""
+    out = subprocess.run(["git", "ls-files", "-z"], cwd=str(REPO), capture_output=True, check=True).stdout
+    for rel in sorted(p.decode("utf-8") for p in out.split(b"\0") if p):
+        path = REPO / rel
+        if path.is_file() and path.suffix in suffixes and not any(rel.startswith(e) for e in EXCLUDE):
             yield rel, path
 
 

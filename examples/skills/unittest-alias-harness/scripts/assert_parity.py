@@ -18,6 +18,11 @@ ASSERTION = re.compile(r"\bself\.(?:assert\w*|fail\w*)\(")
 
 
 def main(argv):
+    # UTF-8 I/O everywhere: on Windows a piped stdin/stdout defaults to the ANSI code page, so
+    # non-ASCII text (§, —, file names) would reach UTF-8 readers (agents, tests) as invalid bytes.
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
     if len(argv) != 3:
         print(__doc__.strip().splitlines()[2], file=sys.stderr)
         return 2

@@ -112,6 +112,11 @@ def find(rows, item):
 
 
 def main(argv=None):
+    # UTF-8 I/O everywhere: on Windows a piped stdin/stdout defaults to the ANSI code page, so
+    # non-ASCII text (§, —, file names) would reach UTF-8 readers (agents, tests) as invalid bytes.
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(prog="plan.py", description="PLAN.md state for a batch orchestrator")
     parser.add_argument("--plan", default="PLAN.md", help="path to PLAN.md (default: ./PLAN.md)")
     sub = parser.add_subparsers(dest="cmd")

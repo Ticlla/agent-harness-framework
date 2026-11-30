@@ -7,6 +7,7 @@ code (or passes, for the warning-only and rules-only cases).
 Run: python3 -m unittest discover -s tests -v   (stdlib only, Python 3.8+)
 """
 
+import os
 import shutil
 import subprocess
 import sys
@@ -75,6 +76,12 @@ class HarnessLintTest(unittest.TestCase):
         self.assertEqual(self.lint_variant(text)[0], 0)
 
     # --- failing cases ----------------------------------------------------
+
+    def test_output_is_utf8_even_when_the_pipe_defaults_to_ansi(self):
+        # Windows pipes default to the ANSI code page (cp1252): '§' would arrive as byte 0xA7.
+        env = dict(os.environ, PYTHONIOENCODING="cp1252")
+        proc = subprocess.run([sys.executable, str(LINT), "design", str(TEMPLATE)], capture_output=True, env=env)
+        self.assertIn("§", proc.stdout.decode("utf-8"))
 
     def test_unfilled_template_fails(self):
         rc, out = run_lint(TEMPLATE)
