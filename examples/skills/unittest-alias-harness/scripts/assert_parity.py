@@ -27,7 +27,11 @@ def main(argv):
         print("assert_parity.py: %s" % proc.stderr.decode(errors="replace").strip(), file=sys.stderr)
         return 2
     before = len(ASSERTION.findall(proc.stdout.decode("utf-8")))
-    after = len(ASSERTION.findall(Path(path).read_text(encoding="utf-8")))
+    try:
+        after = len(ASSERTION.findall(Path(path).read_text(encoding="utf-8")))
+    except OSError as exc:
+        print("assert_parity.py: %s" % exc, file=sys.stderr)
+        return 2
     if before != after:
         print("BLOCK: %s has %d assertion call(s), %d at %s" % (path, after, before, base[:12]))
         return 1

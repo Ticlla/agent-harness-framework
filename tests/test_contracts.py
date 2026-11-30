@@ -44,6 +44,7 @@ STALE = {
     r"install-dir-authoritative|install-dir path": "resolution roots (delegate-resolution.md)",
     r"Five-skill pipeline": "four meta-skills + the orchestrator",
     r"<short>": "worktree path placeholder is <wt>",
+    r"\.\./designer/scripts/harness_lint\.py": "use <designer skill>/scripts/harness_lint.py (shell cwd is repo root)",
     r"&& echo \"?BLOCK[^|\n]*\|\| echo": "print-only gate (gate-rules.md §1) — only allowed when quoted as the anti-pattern",
 }
 # Files that quote an anti-pattern on purpose, to name it.
@@ -107,6 +108,11 @@ class ContractDriftTest(unittest.TestCase):
         for script in sorted(assets.glob("*.py")):
             self.assertEqual((copies / script.name).read_bytes(), script.read_bytes(),
                              "examples copy of %s drifted from the implementer asset" % script.name)
+        impl_md = (REPO / "skills" / "implementer" / "SKILL.md").read_text(encoding="utf-8")
+        res_section = impl_md.split("## Resources", 1)[1].split("\n## ", 1)[0]
+        for script in sorted(assets.glob("*.py")):
+            self.assertIn("assets/scripts/" + script.name, res_section,
+                          "implementer/SKILL.md Resources does not list assets/scripts/%s" % script.name)
 
     def test_catalog_matches_layout_and_designs(self):
         layout = (REPO / "skills" / "designer" / "references" / "harness-design-layout.md").read_text(encoding="utf-8")

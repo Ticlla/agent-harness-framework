@@ -101,7 +101,8 @@ Always update `harness-designs/README.md` (the design lives in this repo regardl
 Run the orchestrator lint — it **must exit 0** (detected Python 3 interpreter):
 
 ```bash
-python3 ../designer/scripts/harness_lint.py orchestrator <home>/<orchestrator-name> --design harness-designs/<orchestrator>/HARNESS_DESIGN.md
+# <designer skill> = resolved path of the designer skill (e.g. skills/designer or ~/.claude/skills/designer)
+python3 <designer skill>/scripts/harness_lint.py orchestrator <home>/<orchestrator-name> --design harness-designs/<orchestrator>/HARNESS_DESIGN.md
 ```
 
 It checks required files and sections, name = folder, that `references/HARNESS_DESIGN.md` is the canonical design plus the generated banner, that the embedded batch flow matches §14, that every §6 delegate is in `skill-delegation.md`, that referenced `scripts/` exist, and that no placeholder or print-only gate is left.
@@ -151,5 +152,8 @@ Load validator with:
 | `references/orchestrator-file-checklist.md` | Includes Mermaid files |
 | `references/rules-only.md` | No orchestrator path |
 | `assets/orchestrator-SKILL.template.md` | SKILL skeleton |
+| `assets/scripts/plan.py` | Copied into batch orchestrators: PLAN.md state + bounded attempts + stop-guard |
+| `assets/scripts/revert_item.py` | Copied into batch orchestrators: revert one item to `<base>`, keeping PLAN.md |
+| `assets/scripts/scope_lock.py` | Copied into orchestrators with a §7 scope lock: portable NUL-safe scope gate |
 | `../designer/references/mermaid-diagrams.md` | Diagram rules |
 | `../designer/references/design-implementer-handoff.md` | Shared checklist |

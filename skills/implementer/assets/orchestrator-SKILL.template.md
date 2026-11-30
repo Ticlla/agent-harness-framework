@@ -41,10 +41,10 @@ python3 <skill>/scripts/plan.py summary
 Repeat until `plan.py next` exits 1:
 
 1. `item=$(plan.py next)`; `plan.py start <item> --max-attempts {MAX_ATTEMPTS}` — exit 2 means attempts are spent: the script already marked it `blocked`; go to the next item.
-2. Record `<base>`: `git rev-parse HEAD` (a SHA, kept for this item's gates and revert).
+2. Clean any leftover dirty edits from an interrupted attempt (`python3 <skill>/scripts/revert_item.py HEAD`, keeping `PLAN.md`), then record `<base>`: `git rev-parse HEAD` (a SHA, kept for this item's gates and revert).
 3. Delegate the item — {DELEGATE_CALL_FROM_SECTION_3_AND_6}. Pass the item exactly as §6's input contract says. Prefer a **subagent with a fresh context per item** when the runtime has one; it returns a short result, not its transcript.
 4. Run every gate in **Verification gates** with this item's placeholders filled.
-5. All gates pass → commit the item (`git add -A && git commit -m "{COMMIT_MESSAGE_PATTERN}"`), then `plan.py set <item> done`.
+5. All gates pass → commit the item without `PLAN.md` (`git add -A -- . ':!PLAN.md' && git commit -m "{COMMIT_MESSAGE_PATTERN}"`), then `plan.py set <item> done`.
 6. A gate fails → `python3 <skill>/scripts/revert_item.py <base>` (resets the item's changes, keeps `PLAN.md`), `plan.py note <item> "<gate>: <why>"`, and go back to step 1 for the same item.
 7. A delegate reports that the item cannot be converted without inventing something (no equivalent, missing data) → `revert_item.py <base>` (drop any partial edit), then `plan.py set <item> blocked --reason "<why>"` immediately. Never fabricate.
 
@@ -93,3 +93,4 @@ Every gate exits non-zero on failure (`gate-rules.md`); a failure is never overr
 | `assets/workflow.mermaid.md` | All §14 diagrams |
 | `scripts/plan.py` | PLAN.md state: init / next / start / set / note / summary / stop-guard |
 | `scripts/revert_item.py` | Undo one item's changes back to `<base>`, keeping PLAN.md |
+| `scripts/scope_lock.py` | Scope-lock gate (when §7 has a scope lock) |

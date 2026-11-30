@@ -24,7 +24,7 @@ Fails (exit 1) if anything changed since `<base>` outside the allowed paths, whe
 - **untracked** files,
 - **both sides of a rename**.
 
-`git status --porcelain` alone misses committed changes and lets a rename out of scope pass; `git diff --name-only` alone misses untracked files. Use the template §7 example (diff vs `<base>` with `--no-renames` + `git ls-files --others --exclude-standard`), or the implementer's `scripts/scope_lock.py`.
+`git status --porcelain` alone misses committed changes and lets a rename out of scope pass; `git diff --name-only` alone misses untracked files. Prefer the implementer's portable `scripts/scope_lock.py` (which uses NUL-separated `git diff --name-only --no-renames -z <base>` + `git ls-files --others --exclude-standard --full-name -z` and works on POSIX and Windows).
 
 Gates that *run* code leave artifacts (`__pycache__/`, build output, coverage files). They are untracked, so the scope lock blocks them unless the target's `.gitignore` covers them — check that in recon and record any needed ignore entry as a §8 setup checkpoint, rather than widening the allowed paths. (The worked example's end-to-end test caught exactly this.)
 

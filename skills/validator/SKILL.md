@@ -79,7 +79,7 @@ Present the local `git diff` (in the worktree) + gate results to the operator. T
 
 ### 7. Emit VALIDATION_REPORT.md
 
-Write `harness-designs/<orchestrator>/VALIDATION_REPORT.md` from `assets/VALIDATION_REPORT.template.md` + chat summary. Status `validated` **only if** every §7 gate passed **and** the operator signed off; otherwise `failed`. Fill the design hash with `python3 ../designer/scripts/harness_lint.py hash <HARNESS_DESIGN_PATH>`, then run `python3 ../designer/scripts/harness_lint.py report <report> --design <HARNESS_DESIGN_PATH>` — it must exit 0 (status/enum fields, gate rows consistent with the status, sign-off, hash).
+Write `harness-designs/<orchestrator>/VALIDATION_REPORT.md` from `assets/VALIDATION_REPORT.template.md` + chat summary. Status `validated` **only if** every §7 gate passed **and** the operator signed off; otherwise `failed`. Fill the design hash with `python3 <designer skill>/scripts/harness_lint.py hash <HARNESS_DESIGN_PATH>`, then run `python3 <designer skill>/scripts/harness_lint.py report <report> --design <HARNESS_DESIGN_PATH>` — it must exit 0 (status/enum fields, gate rows consistent with the status, sign-off, hash).
 
 ### 8. On `failed` → hand off to enhancer
 

@@ -162,6 +162,15 @@ def norm_block(block):
     return "\n".join(line.rstrip() for line in block.strip().splitlines())
 
 
+def has_word(word, text):
+    return bool(re.search(r"(?<![\w-])" + re.escape(word) + r"(?![\w-])", text))
+
+
+def strip_code(text):
+    """Remove fenced and inline code spans so literal braces in commands do not look like placeholders."""
+    return re.sub(r"`[^`\n]+`", "", FENCE.sub("", text))
+
+
 def print_only_lines(text):
     out = []
     for block in fences(text):
@@ -177,13 +186,25 @@ def design_facts(path):
     """Parsed pieces of a design that the orchestrator and report checks reuse."""
     text = COMMENT.sub("", without_banner(read(path)))
     sections = split_numbered(text)
+    s6 = sections.get(6, "")
+    s6_subs = subsections(s6)
+    delegate_body = next((b for t, b in s6_subs.items() if t.startswith("delegate skills")), s6)
     delegates, locations = [], {}
     header_seen = False
-    for cells in table_rows(sections.get(6, "")):
-        if strip_md(cells[0]).lower() == "skill":
-            header_seen = True
+    for line in delegate_body.splitlines():
+        s = line.strip()
+        if not (s.startswith("|") and s.endswith("|")):
+            if header_seen:
+                break
             continue
-        if header_seen and strip_md(cells[0]):
+        cells = [c.strip() for c in s[1:-1].split("|")]
+        if all(re.fullmatch(r":?-{3,}:?", c) for c in cells if c):
+            continue
+        if not header_seen:
+            if strip_md(cells[0]).lower() == "skill":
+                header_seen = True
+            continue
+        if strip_md(cells[0]):
             name = strip_md(cells[0])
             delegates.append(name)
             locations[name] = cells[2] if len(cells) > 2 else ""
@@ -244,7 +265,7 @@ def lint_design(path):
             body = next((b for t, b in facts["s14"].items() if t.startswith(title)), None)
             diagram = "\n".join(fences(body, "mermaid")) if body is not None else ""
             for d in facts["delegates"]:
-                if not re.search(r"(?<![\w-])" + re.escape(d) + r"(?![\w-])", diagram):
+                if not has_word(d, diagram):
                     f.err("E-DELEGATE-DIAGRAM", "§6 delegate '%s' is missing from the §14 %s diagram" % (d, title))
         if not fences(sections.get(7, "")):
             f.err("E-S7-NO-GATE", "§7 has no code block: deterministic gates must be executable commands")
@@ -322,7 +343,7 @@ def lint_orchestrator(skill_dir, design=None):
         if delegation.is_file():
             body = read(delegation)
             for d in facts["delegates"]:
-                if d not in body:
+                if not has_word(d, body):
                     f.err("E-ORCH-DELEGATE", "§6 delegate '%s' is not named in references/skill-delegation.md" % d)
     return f
 
@@ -368,13 +389,16 @@ def lint_report(path, design=None):
         results.append(result)
 
     signal = next((b for t, b in sections.items() if t.lower().startswith("failure signal")), None)
+    signoff = next((b for t, b in sections.items() if t.lower().startswith("human sign-off")), "")
     if status == "validated":
         if "fail" in results:
             f.err("E-REPORT-STATUS", "Status validated but a gate failed")
-        if mode != "rules-only" and not results:
-            f.err("E-REPORT-STATUS", "Status validated but no gate results recorded")
+        if mode != "rules-only" and "pass" not in results:
+            f.err("E-REPORT-STATUS", "Status validated requires at least one passing gate result")
         if re.search(r"^\s*-\s*\[ \]", text, re.M):
             f.err("E-REPORT-STATUS", "Status validated but a checkbox is unticked (preflight or sign-off)")
+        if not re.search(r"^\s*-\s*\[[xX]\]", signoff, re.M):
+            f.err("E-REPORT-STATUS", "Status validated requires a ticked checkbox in '## Human sign-off'")
         if signal is not None:
             f.err("E-REPORT-STATUS", "Status validated but the report has a Failure signal section (delete it)")
     if status == "failed":
@@ -388,7 +412,7 @@ def lint_report(path, design=None):
 
     if "Prompt audit:" not in text:
         f.warn("W-PROMPT-AUDIT", "no 'Prompt audit:' line (write 'Prompt audit: n/a' when skipped)")
-    tokens = sorted(set(REPORT_PLACEHOLDER.findall(text)))
+    tokens = sorted(set(REPORT_PLACEHOLDER.findall(strip_code(text))))
     if tokens:
         f.err("E-PLACEHOLDER", "unfilled placeholder(s): " + ", ".join(tokens[:8]) + (" …" if len(tokens) > 8 else ""))
 

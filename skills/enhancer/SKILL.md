@@ -126,8 +126,8 @@ Load implementer with:
 
 ### 6. Validate and report
 
-- If the instance changed: `python3 ../designer/scripts/harness_lint.py design <design>` (and `orchestrator <home>/<orchestrator> --design <design>` after the implementer sync) — exit 0 — then the judgment items of `../designer/references/design-implementer-handoff.md`
-- If orchestrator touched: `python3 skills/skill-creator/scripts/package_skill.py skills/<orchestrator> skills/skill-creator/dist`
+- If the instance changed: `python3 <designer skill>/scripts/harness_lint.py design <design>` (and `orchestrator <home>/<orchestrator> --design <design>` after the implementer sync) — exit 0 — then the judgment items of `../designer/references/design-implementer-handoff.md`
+- If orchestrator touched: `python3 <skill-creator>/scripts/package_skill.py <home>/<orchestrator> <skill-creator>/dist`
 - Summarize: mode, files changed, meta vs instance, re-runs performed, optional "extract lesson to meta?" if instance-only fix might generalize
 
 ## System triggers (suggested handling)

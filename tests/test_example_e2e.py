@@ -90,7 +90,7 @@ class ExampleEndToEnd(unittest.TestCase):
         assert len(cls.gates) >= 5, cls.gates
         cls.log = []
 
-        # Session 1 is interrupted right after it starts its second item; session 2 resumes.
+        # Session 1 is interrupted mid-item (leaving dirty partial edits); session 2 resumes and cleans them.
         cls.first = cls.run_harness(interrupt_after_starts=2)
         cls.in_progress_after_crash = cls.plan("next").stdout.strip()
         cls.stop_guard_rc = cls.plan("stop-guard", stdin=json.dumps({"stop_hook_active": False})).returncode
@@ -141,7 +141,11 @@ class ExampleEndToEnd(unittest.TestCase):
             assert start.returncode == 0, start.stderr
             starts += 1
             if interrupt_after_starts and starts == interrupt_after_starts:
-                return starts                                   # session dies mid-item
+                # Simulate a crash mid-edit (dirty tracked file + stray untracked file).
+                (cls.wt / item).write_text("# crashed mid-edit\n", encoding="utf-8")
+                (cls.wt / "demo" / "stray_crash.tmp").write_text("junk\n", encoding="utf-8")
+                return starts
+            assert cls.script("revert_item.py", "HEAD").returncode == 0
             base = git(cls.wt, "rev-parse", "HEAD")
             fix = subprocess.run([sys.executable, str(FIXER), item], cwd=str(cls.wt), capture_output=True, text=True)
             if fix.returncode == 3:
@@ -156,7 +160,7 @@ class ExampleEndToEnd(unittest.TestCase):
                     failed = gate
                     break
             if failed is None:
-                git(cls.wt, "add", "-A")
+                git(cls.wt, "add", "-A", "--", ".", ":!PLAN.md")
                 git(cls.wt, "commit", "-q", "-m", "Migrate unittest aliases in %s" % item)
                 cls.plan("set", item, "done")
                 cls.log.append((item, "done"))
@@ -213,6 +217,10 @@ class ExampleEndToEnd(unittest.TestCase):
         lock = self.script("scope_lock.py", self.base0, "--allow", "^tests/", "--allow", r"^PLAN\.md$")
         self.assertEqual(lock.returncode, 0, lock.stdout)
         self.assertEqual(git(self.wt, "diff", "--name-only", self.base0, "--", "demo"), "")
+        self.assertFalse((self.wt / "demo" / "stray_crash.tmp").exists(), "resume must clean crash leftovers")
+        self.assertEqual(git(self.wt, "ls-files", "PLAN.md"), "", "PLAN.md must stay out of target git history")
+        committed = git(self.wt, "diff", "--name-only", self.base0, "HEAD").splitlines()
+        self.assertNotIn("PLAN.md", committed)
 
     def test_rerun_is_idempotent(self):
         before = (self.wt / "PLAN.md").read_text(encoding="utf-8")
@@ -247,17 +255,24 @@ class ExampleEndToEnd(unittest.TestCase):
         finally:
             git(self.target, "worktree", "remove", "--force", str(wt2))
 
-    # --- teardown, as documented (runs last: alphabetical order) ---------------
+    # --- teardown, as documented (isolated worktree, order-independent) -------
 
-    def test_z_documented_teardown_leaves_target_clean(self):
-        for step in ("remove", "prune"):
-            proc = sh(self.fill_doc(self.doc[step]), self.tmp)
+    def test_documented_teardown_leaves_target_clean(self):
+        wt_td = self.tmp / "hv-unittest-alias-harness-teardown"
+        fill = lambda cmd: (cmd.replace("<target>", str(self.target)).replace("<wt>", str(wt_td))
+                            .replace("<base>", "main"))
+        for step in ("refs_before", "add"):
+            proc = sh(fill(self.doc[step]), self.tmp)
             self.assertEqual(proc.returncode, 0, proc.stderr)
-        new_branches = sh(self.fill_doc(self.doc["refs_new"]), self.tmp).stdout.strip()
+        before_count = git(self.target, "worktree", "list", "--porcelain").count("worktree ")
+        for step in ("remove", "prune"):
+            proc = sh(fill(self.doc[step]), self.tmp)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+        new_branches = sh(fill(self.doc["refs_new"]), self.tmp).stdout.strip()
         self.assertEqual(new_branches, "", "the run must not leave branches behind")
-        self.assertEqual(git(self.target, "worktree", "list", "--porcelain").count("worktree "), 1)
+        self.assertEqual(git(self.target, "worktree", "list", "--porcelain").count("worktree "), before_count - 1)
         self.assertEqual(git(self.target, "status", "--porcelain"), "")
-        self.assertFalse(self.wt.exists())
+        self.assertFalse(wt_td.exists())
 
 
 if __name__ == "__main__":

@@ -113,7 +113,7 @@ This step is not gating — §13 is valid without it — but you must record the
 
 ### 8. Update catalog
 
-Add or update the row in `harness-designs/README.md` for this orchestrator. The repo ships an empty catalog (header + columns only); **create the file from the Catalog template in `references/harness-design-layout.md` only if it does not exist yet** (e.g. in a fork without the file). The design always lives here, even when the orchestrator is authored in another repo. If the **orchestrator home** (§13) is an external repo, note that home in the catalog row so the implementer scaffolds in the right place.
+Add or update the row in `harness-designs/README.md` for this orchestrator. The repo ships the catalog at `harness-designs/README.md`; **create the file from the Catalog template in `references/harness-design-layout.md` only if it does not exist yet** (e.g. in a fork without the file). The design always lives here, even when the orchestrator is authored in another repo. If the **orchestrator home** (§13) is an external repo, note that home in the catalog row so the implementer scaffolds in the right place.
 
 ### 9. Handoff to implementer
 
@@ -148,6 +148,7 @@ Do **not** run `init_skill.py` or `package_skill.py`.
 |-------|------|
 | `designer` | This skill — `harness-designs/<orchestrator>/HARNESS_DESIGN.md` |
 | `implementer` | Reads §13 + §14 → builds orchestrator |
+| `validator` | Smoke-runs the built orchestrator before production trust |
 | `enhancer` | Targeted improvements; may re-run this skill for § refreshes only |
 | `skill-creator` | Used only by implementer |
 

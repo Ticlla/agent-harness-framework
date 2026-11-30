@@ -30,8 +30,8 @@ Every test file of the target repo that calls a `unittest` alias removed in Pyth
 
 - Worklist: `python3 <skill>/scripts/aliases.py list` — every git-tracked `tests/**/*.py` that calls a removed alias (deterministic; 4 files in the demo target, `tests/test_clean.py` excluded because it is already modern).
 - State: `PLAN.md` via `scripts/plan.py`; resume at the first `in-progress`, else `todo`; items already `done`/`blocked` are never redone.
-- Per item: record `<base>` (`git rev-parse HEAD`), run the delegate on the item, run the §7 gates.
-- Gates pass → commit the item, mark `done`. Gates fail → `revert_item.py <base>`, note the failing gate, retry. **Max 2 attempts**, then `blocked` (attempts exhausted).
+- Per item: clean any dirty state from an interrupted attempt (`revert_item.py HEAD`, keeping `PLAN.md`), record `<base>` (`git rev-parse HEAD`), run the delegate on the item, run the §7 gates.
+- Gates pass → commit the item without `PLAN.md` (`git add -A -- . ':!PLAN.md'`), mark `done`. Gates fail → `revert_item.py <base>`, note the failing gate, retry. **Max 2 attempts**, then `blocked` (attempts exhausted).
 - Delegate exits 3 (an alias with no safe replacement, e.g. `assertDictContainsSubset`) → revert, mark `blocked` with the delegate's reason immediately. Never hand-write a replacement.
 - The orchestrator passes the item path to the delegate unchanged and never edits application code: a test that fails for an app bug (e.g. `tests/test_legacy.py`) ends `blocked`, not "fixed".
 
@@ -76,7 +76,7 @@ Environment gap: the delegate ships in this repo at `examples/skills/unittest-al
 #   <base>   = SHA recorded with `git rev-parse HEAD` before the item's work started
 # Run every gate from the target repo root; each exits non-zero on failure.
 python3 -W error::DeprecationWarning -m unittest <module>
-for i in 1 2 3; do python3 -W error::DeprecationWarning -m unittest <module> || exit 1; done
+python3 -c "import subprocess, sys; [subprocess.run([sys.executable, '-W', 'error::DeprecationWarning', '-m', 'unittest', '<module>'], check=True) for _ in range(3)]"
 python3 <skill>/scripts/aliases.py check <item>
 python3 <skill>/scripts/assert_parity.py <base> <item>
 python3 <skill>/scripts/scope_lock.py <base> --allow '^tests/' --allow '^PLAN\.md$'

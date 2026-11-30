@@ -43,7 +43,11 @@ def main(argv):
                 print(f)
         return 0
     if len(argv) == 3 and argv[1] == "check":
-        found = hits(argv[2])
+        try:
+            found = hits(argv[2])
+        except OSError as exc:
+            print("aliases.py: %s" % exc, file=sys.stderr)
+            return 2
         for line, name in found:
             print("%s:%d: removed alias %s" % (argv[2], line, name))
         if found:

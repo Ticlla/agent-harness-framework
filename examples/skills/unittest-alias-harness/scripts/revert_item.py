@@ -18,8 +18,8 @@ import subprocess
 import sys
 
 
-def git(*args):
-    return subprocess.run(["git", *args], capture_output=True, text=True)
+def git(*args, cwd=None):
+    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
 
 
 def main(argv=None):
@@ -30,7 +30,13 @@ def main(argv=None):
     args = parser.parse_args(argv)
     keep = args.keep or ["PLAN.md"]
 
-    if git("rev-parse", "--verify", "--quiet", args.base + "^{commit}").returncode != 0:
+    top_proc = git("rev-parse", "--show-toplevel")
+    if top_proc.returncode != 0:
+        print("revert_item.py: not inside a git work tree: %s" % top_proc.stderr.strip(), file=sys.stderr)
+        return 2
+    top = top_proc.stdout.strip()
+
+    if git("rev-parse", "--verify", "--quiet", args.base + "^{commit}", cwd=top).returncode != 0:
         print("revert_item.py: not a commit: %s" % args.base, file=sys.stderr)
         return 2
 
@@ -38,15 +44,20 @@ def main(argv=None):
     steps = [
         ["reset", "-q", "--soft", args.base],
         ["restore", "-q", "--source=" + args.base, "--staged", "--worktree", "--", "."] + excludes,
+        ["reset", "-q", "--"] + keep,
         ["clean", "-fdq"] + [x for k in keep for x in ("-e", k)],
     ]
     for step in steps:
-        proc = git(*step)
+        proc = git(*step, cwd=top)
         if proc.returncode != 0:
             print("revert_item.py: git %s failed: %s" % (step[0], proc.stderr.strip()), file=sys.stderr)
             return 2
 
-    left = git("status", "--porcelain", "--", ".", *excludes).stdout.strip()
+    status = git("status", "--porcelain", "--", ".", *excludes, cwd=top)
+    if status.returncode != 0:
+        print("revert_item.py: git status failed: %s" % status.stderr.strip(), file=sys.stderr)
+        return 2
+    left = status.stdout.strip()
     if left:
         print("revert_item.py: tree still differs from base:\n" + left, file=sys.stderr)
         return 1

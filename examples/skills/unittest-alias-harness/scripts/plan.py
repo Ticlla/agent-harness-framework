@@ -11,6 +11,7 @@ Usage:
     python3 plan.py [--plan PATH] start ITEM [--max-attempts N]
                                                          mark in-progress and count the attempt
     python3 plan.py [--plan PATH] set ITEM STATUS [--reason TEXT]
+                                                         (`set ITEM todo` resets attempts to 0)
     python3 plan.py [--plan PATH] note ITEM TEXT
     python3 plan.py [--plan PATH] summary
     python3 plan.py [--plan PATH] check                  fail while an item is in-progress
@@ -52,9 +53,12 @@ def load(path):
     """Ordered list of rows: [item, status, attempts:int, note]."""
     if not path.exists():
         return []
+    text = path.read_text(encoding="utf-8")
+    if not text.strip():
+        return []
     rows = []
     in_table = False
-    for raw in path.read_text(encoding="utf-8").splitlines():
+    for raw in text.splitlines():
         line = raw.strip()
         if line == HEADER:
             in_table = True
@@ -65,6 +69,8 @@ def load(path):
         if len(cells) != 4 or cells[1] not in STATUSES or not cells[2].isdigit():
             raise PlanError("malformed PLAN.md row: %s" % raw)
         rows.append([cells[0].strip("`"), cells[1], int(cells[2]), cells[3]])
+    if not in_table:
+        raise PlanError("malformed PLAN.md: missing table header")
     return rows
 
 
@@ -83,10 +89,19 @@ def save(path, rows):
         SEPARATOR,
     ]
     lines += ["| `%s` | %s | %d | %s |" % (r[0], r[1], r[2], clean(r[3])) for r in rows]
-    fd, tmp = tempfile.mkstemp(dir=str(path.parent.resolve()), prefix=".plan-", suffix=".tmp")
-    with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write("\n".join(lines) + "\n")
-    os.replace(tmp, str(path))
+    parent = path.parent.resolve()
+    parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=str(parent), prefix=".plan-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write("\n".join(lines) + "\n")
+        os.replace(tmp, str(path))
+    except Exception:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
 
 
 def find(rows, item):
@@ -131,8 +146,8 @@ def main(argv=None):
                 items = [line.strip() for line in sys.stdin if line.strip()]
             known = {r[0] for r in rows}
             for item in items:
-                if "|" in item:
-                    raise PlanError("item may not contain '|': %s" % item)
+                if any(ch in item for ch in ("|", "`", "\n", "\r")):
+                    raise PlanError("item contains forbidden character: %s" % item)
                 if item not in known:
                     rows.append([item, "todo", 0, ""])
                     known.add(item)
@@ -167,6 +182,8 @@ def main(argv=None):
         if args.cmd == "set":
             r = find(rows, args.item)
             r[1] = args.status
+            if args.status == "todo":
+                r[2] = 0
             if args.reason is not None:
                 r[3] = args.reason
             if args.status == "blocked" and not r[3]:
@@ -209,7 +226,7 @@ def main(argv=None):
                 return 2
             return 0
 
-    except PlanError as exc:
+    except (PlanError, OSError) as exc:
         print("plan.py: %s" % exc, file=sys.stderr)
         return 3
     return 3

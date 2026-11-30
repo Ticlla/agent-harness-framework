@@ -102,19 +102,14 @@ If a gate needs a script, list it in §13's assets/ row so the implementer ships
 
 ```bash
 # Example: run + flake gate + scope lock. Placeholders (define once):
+#   <skill>     = absolute path of the orchestrator skill directory
 #   <spec-path> = spec under test
 #   <base>      = SHA recorded with `git rev-parse HEAD` before the item's work started
 # Every gate exits non-zero on failure; printing BLOCK/FAIL alone is not a gate.
 npx playwright test <spec-path>
 npx playwright test <spec-path> --repeat-each=5
-# Scope lock: exit 1 if anything changed since <base> outside the allowed paths —
-# committed, staged, unstaged or untracked; a rename counts on both sides.
-# A git error (e.g. bad <base>) also fails; safe under `set -euo pipefail`.
-changed="$(git -c core.quotePath=false diff --name-only --no-renames <base>)" || exit 1
-untracked="$(git -c core.quotePath=false ls-files --others --exclude-standard)" || exit 1
-oos="$(printf '%s\n%s\n' "$changed" "$untracked" | grep -vE '^$|^(tests/|fixtures/)' || true)"
-if [ -n "$oos" ]; then printf 'BLOCK: out-of-scope changes:\n%s\n' "$oos"; exit 1; fi
-echo "OK: scope lock"
+# Scope lock (portable implementer asset: diff --no-renames vs <base> + untracked, NUL-separated):
+python3 <skill>/scripts/scope_lock.py <base> --allow '^tests/' --allow '^fixtures/' --allow '^PLAN\.md$'
 ```
 
 ## 8. Human checkpoints
