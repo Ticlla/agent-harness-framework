@@ -91,7 +91,7 @@ jobs:
             python skills/skill-creator/scripts/quick_validate.py $_.FullName
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
-          python -m unittest tests.test_harness_lint tests.test_contracts tests.test_runtime_scripts -v
+          python -m unittest tests.test_harness_lint tests.test_contracts tests.test_runtime_scripts tests.test_check_mermaid -v
 
       - name: Scenario tests under Windows PowerShell 5.1
         shell: powershell
