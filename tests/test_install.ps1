@@ -146,4 +146,7 @@ finally {
 
 Write-Host ''
 Write-Host "RESULT: $script:pass passed, $script:fail failed"
+# Always exit explicitly: GitHub Actions ends a PowerShell step with `exit $LASTEXITCODE`, and the
+# last installer run may have exited 1 on purpose (a skipped foreign skill), failing a green run.
 if ($script:fail -ne 0) { exit 1 }
+exit 0
