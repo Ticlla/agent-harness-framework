@@ -1,0 +1,13 @@
+{
+  "name": "harness-framework",
+  "version": "0.1.0",
+  "description": "Design, build, validate and repair gate-verified agent harnesses: batch workflows that compose existing skills behind a deterministic worklist, exit-code gates, resumable state and human sign-off.",
+  "author": {
+    "name": "Alcides Ticlla",
+    "url": "https://github.com/Ticlla"
+  },
+  "homepage": "https://github.com/Ticlla/agent-harness-framework",
+  "repository": "https://github.com/Ticlla/agent-harness-framework",
+  "license": "MIT",
+  "keywords": ["harness", "orchestrator", "skills", "migration", "batch", "gates", "agent-workflow"]
+}

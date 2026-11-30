@@ -107,6 +107,31 @@ try {
   Run-Installer install -Target $T -Skills designer
   Check 'optional hint when absent' ($out -match 'Optional: Anthropic')
 
+  Write-Host '== plugin also installed: warn about double loading + report in status (claude target only)'
+  $pluginSkill = Join-Path $FakeProfile '.claude\plugins\cache\agent-harness-framework\harness-framework\0.1.0\skills\designer'
+  New-Item -ItemType Directory -Path $pluginSkill -Force | Out-Null
+  Run-Installer install -Target claude -Skills designer
+  Check 'warns about the plugin' ($out -match "plugin 'harness-framework' is also installed")
+  $claudeTrailing = (Join-Path $FakeProfile '.claude\skills') + '\'
+  Run-Installer install -Target $claudeTrailing -Skills designer
+  Check 'warns with trailing slash' ($out -match "plugin 'harness-framework' is also installed")
+  Run-Installer status -Target claude
+  Check 'status reports plugin' ($out -match "plugin 'harness-framework' is installed")
+  Run-Installer install -Target $T -Skills designer
+  Check 'no warning for other targets' (-not ($out -match 'also installed'))
+  Run-Installer status -Target $T
+  Check 'status quiet for other targets' (-not ($out -match "plugin 'harness-framework' is installed"))
+  $regFile = Join-Path $FakeProfile '.claude\plugins\installed_plugins.json'
+  Set-Content -Path $regFile -Value '{"version":2,"plugins":{}}'
+  Run-Installer install -Target claude -Skills designer
+  Check 'no false positive on stale cache' (-not ($out -match 'also installed'))
+  Run-Installer status -Target claude
+  Check 'status ignores stale cache' (-not ($out -match "plugin 'harness-framework' is installed"))
+  Set-Content -Path $regFile -Value '{"version":2,"plugins":{"harness-framework@agent-harness-framework":[]}}'
+  Run-Installer install -Target claude -Skills designer
+  Check 'warns when registered in installed_plugins.json' ($out -match "plugin 'harness-framework' is also installed")
+  Remove-Item (Join-Path $FakeProfile '.claude') -Recurse -Force
+
   Write-Host '== uninstall leaves foreign alone'
   Run-Installer install -Target $T
   Remove-Item (Skill 'enhancer') -Recurse -Force

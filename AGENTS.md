@@ -18,6 +18,8 @@ Worked example: `examples/` (orchestrator `unittest-alias-harness` + delegate `u
 
 **Optional, not in this repo:** Anthropic's official `skill-creator` (Claude Code: `/plugin install example-skills@anthropic-agent-skills`) — skill evals used by `validator` (trigger accuracy) and `enhancer` (A/B), and the tool for authoring a missing delegate.
 
+Installed as the Claude Code plugin `harness-framework`, these skills are namespaced: `harness-framework:designer`, `harness-framework:implementer`, and so on. A handoff that says "load implementer" means the namespaced skill there.
+
 ## Loading strategy
 
 1. Match the task to a skill in the table above.
