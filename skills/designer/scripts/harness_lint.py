@@ -10,6 +10,7 @@ Usage:
     python3 harness_lint.py design <HARNESS_DESIGN.md> [...]
     python3 harness_lint.py orchestrator <orchestrator-dir> [--design <HARNESS_DESIGN.md>]
     python3 harness_lint.py report <VALIDATION_REPORT.md> [--design <HARNESS_DESIGN.md>]
+    python3 harness_lint.py skill <skill-dir> [...]       any skill: SKILL.md frontmatter
     python3 harness_lint.py hash <HARNESS_DESIGN.md>     print the design's content hash
 
 Windows: use `python` or `py -3`. Stdlib only, Python 3.8+.
@@ -48,6 +49,16 @@ report checks:
     E-REPORT-STALE      (--design) Status validated but the design hash no longer matches
     E-PLACEHOLDER       unfilled {...} placeholders
     W-PROMPT-AUDIT      no "Prompt audit:" line
+    W-TRIGGER-EVAL      no "Trigger eval:" line
+
+skill checks (any skill, not only harness ones):
+    E-SKILL-FILE        no SKILL.md in the directory
+    E-SKILL-YAML        frontmatter missing, unterminated, or not simple `key: value` YAML
+                        (an unquoted value containing ": " is the usual culprit)
+    E-SKILL-NAME        name missing, not kebab-case, over 64 chars, or not the folder name
+    E-SKILL-DESC        description missing/empty, over 1024 chars, or containing < or >
+    W-SKILL-KEY         a top-level key outside the Agent Skills set (runtimes may add their own)
+    W-SKILL-LENGTH      SKILL.md body over 500 lines (move detail into references/)
 """
 
 import argparse
@@ -78,6 +89,7 @@ ORCH_SECTIONS = ["Preflight", "State & resume", "Per-item loop", "Retry policy",
 REPORT_STATUS = ("validated", "failed", "stale")
 ROOT_CAUSES = ("failed handoff", "drift", "runtime mismatch")
 ENHANCER_MODES = ("instance-only", "meta-only", "full-loop")
+SKILL_KEYS = ("name", "description", "license", "allowed-tools", "metadata", "compatibility")
 GATE_RESULTS = ("pass", "fail", "n-a")
 
 
@@ -292,12 +304,16 @@ def lint_orchestrator(skill_dir, design=None):
         return f
     text = read(skill_md)
 
-    front = re.match(r"^---\n(.*?)\n---\n", text, re.S)
-    name = re.search(r"^name:\s*(.+)$", front.group(1), re.M) if front else None
-    desc = re.search(r"^description:\s*(.+)$", front.group(1), re.M) if front else None
-    if not name or name.group(1).strip() != skill_dir.name:
-        f.err("E-ORCH-NAME", "frontmatter name must equal the folder name '%s'" % skill_dir.name)
-    if not desc or not desc.group(1).strip():
+    front = re.match(r"^---\n(.*?)\n---[ \t]*(?:\n|$)", text, re.S)
+    fields, yaml_problems = parse_frontmatter(front.group(1)) if front else ({}, ["frontmatter missing or unterminated"])
+    for problem in yaml_problems:
+        f.err("E-SKILL-YAML", problem)
+    folder = skill_dir.resolve().name
+    name = fields.get("name")
+    desc = fields.get("description")
+    if not name or name != folder:
+        f.err("E-ORCH-NAME", "frontmatter name must equal the folder name '%s'" % folder)
+    if not desc:
         f.err("E-ORCH-NAME", "frontmatter description is missing")
 
     h2 = split_h2(text)
@@ -412,6 +428,8 @@ def lint_report(path, design=None):
 
     if "Prompt audit:" not in text:
         f.warn("W-PROMPT-AUDIT", "no 'Prompt audit:' line (write 'Prompt audit: n/a' when skipped)")
+    if "Trigger eval:" not in text:
+        f.warn("W-TRIGGER-EVAL", "no 'Trigger eval:' line (write 'Trigger eval: n/a' when skipped)")
     tokens = sorted(set(REPORT_PLACEHOLDER.findall(strip_code(text))))
     if tokens:
         f.err("E-PLACEHOLDER", "unfilled placeholder(s): " + ", ".join(tokens[:8]) + (" …" if len(tokens) > 8 else ""))
@@ -421,6 +439,117 @@ def lint_report(path, design=None):
         if pinned.group(0) != current:
             f.err("E-REPORT-STALE", "report validated %s but the design is now %s — mark it stale and re-validate"
                   % (pinned.group(0), current))
+    return f
+
+
+# --- skill -----------------------------------------------------------------------
+
+FRONT_KEY = re.compile(r"^([A-Za-z][\w-]*):(?:[ \t]+(.*))?$")
+
+
+def parse_frontmatter(block):
+    """Flat `key: value` YAML as SKILL.md frontmatter uses it (stdlib, no PyYAML).
+
+    Supports quoted values, block scalars (`>` / `|`) and indented continuation lines
+    (plain multi-line scalars, nested `metadata:` keys, `- item` lists). Returns
+    ({key: value-or-None}, [problems]); nested/list values come back as None.
+    """
+    fields, problems, key, cont, style = {}, [], None, [], None
+
+    def close():
+        if key is None:
+            return
+        if style in (">", "|"):
+            fields[key] = (" " if style == ">" else "\n").join(l.strip() for l in cont).strip()
+        elif style == "nested":
+            fields[key] = None
+        elif style == "plain":
+            fields[key] = " ".join([fields[key]] + [l.strip() for l in cont]).strip()
+
+    for n, line in enumerate(block.splitlines(), 2):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        if line[0] in " \t":
+            if key is None:
+                problems.append("line %d: indented line before any key" % n)
+            else:
+                if style == "plain":
+                    stripped = line.strip()
+                    if ": " in stripped or stripped.endswith(":") or " #" in stripped:
+                        problems.append("line %d: unquoted '%s' continuation contains ': ' or ' #' — wrap it in quotes"
+                                        % (n, key))
+                cont.append(line)
+            continue
+        m = FRONT_KEY.match(line)
+        if not m:
+            problems.append("line %d: not a `key: value` line: %s" % (n, line.strip()))
+            continue
+        close()
+        key, value, cont = m.group(1), (m.group(2) or "").strip(), []
+        if key in fields:
+            problems.append("line %d: duplicate key '%s'" % (n, key))
+        if value in (">", "|", ">-", "|-", ">+", "|+"):
+            style, fields[key] = value[0], ""
+        elif not value:
+            style, fields[key] = "nested", None
+        elif value[0] in "\"'":
+            style = "quoted"
+            if len(value) < 2 or value[-1] != value[0]:
+                problems.append("line %d: '%s' opens a quote that does not close on the same line" % (n, key))
+            fields[key] = value[1:-1]
+        else:
+            style, fields[key] = "plain", value
+            if ": " in value or value.endswith(":") or " #" in value:
+                problems.append("line %d: unquoted '%s' value contains ': ' or ' #' — wrap it in quotes" % (n, key))
+            if value[0] in "[{&*!|>%@`":
+                problems.append("line %d: unquoted '%s' value starts with '%s' — wrap it in quotes" % (n, key, value[0]))
+    close()
+    return fields, problems
+
+
+def lint_skill(skill_dir):
+    f = Findings()
+    skill_md = skill_dir / "SKILL.md"
+    if not skill_md.is_file():
+        f.err("E-SKILL-FILE", "no SKILL.md in %s" % skill_dir)
+        return f
+    text = read(skill_md)
+    m = re.match(r"^---\n(.*?)\n---[ \t]*(?:\n|$)", text, re.S)
+    if not m:
+        f.err("E-SKILL-YAML", "SKILL.md must start with a `---` frontmatter block closed by `---`")
+        return f
+    fields, problems = parse_frontmatter(m.group(1))
+    for problem in problems:
+        f.err("E-SKILL-YAML", problem)
+
+    name = fields.get("name")
+    folder = skill_dir.resolve().name
+    if not name:
+        f.err("E-SKILL-NAME", "frontmatter has no name")
+    else:
+        if not KEBAB.match(name):
+            f.err("E-SKILL-NAME", "name '%s' is not kebab-case (a-z, 0-9, single hyphens)" % name)
+        if len(name) > 64:
+            f.err("E-SKILL-NAME", "name is %d chars (max 64)" % len(name))
+        if name != folder:
+            f.err("E-SKILL-NAME", "name '%s' differs from its folder '%s' (runtimes load skills by folder)" % (name, folder))
+
+    desc = fields.get("description")
+    if not desc:
+        f.err("E-SKILL-DESC", "frontmatter has no description (it decides when the skill triggers)")
+    else:
+        if len(desc) > 1024:
+            f.err("E-SKILL-DESC", "description is %d chars (max 1024)" % len(desc))
+        if "<" in desc or ">" in desc:
+            f.err("E-SKILL-DESC", "description contains < or > (not allowed in skill metadata)")
+
+    for key in sorted(set(fields) - set(SKILL_KEYS)):
+        f.warn("W-SKILL-KEY", "frontmatter key '%s' is outside the Agent Skills set (%s); fine if your runtime "
+               "reads it" % (key, ", ".join(SKILL_KEYS)))
+    body_lines = text[m.end():].count("\n")
+    if body_lines > 500:
+        f.warn("W-SKILL-LENGTH", "SKILL.md body is %d lines (keep it under ~500; move detail into references/)"
+               % body_lines)
     return f
 
 
@@ -452,6 +581,8 @@ def main(argv=None):
     p.add_argument("--design", type=Path)
     p = sub.add_parser("hash")
     p.add_argument("path", type=Path)
+    p = sub.add_parser("skill")
+    p.add_argument("skill_dirs", nargs="+", type=Path)
     args = parser.parse_args(argv)
     if not args.cmd:
         parser.print_usage(sys.stderr)
@@ -463,6 +594,8 @@ def main(argv=None):
             return 0
         if args.cmd == "design":
             errors = sum(emit(str(p), lint_design(p)) for p in args.paths)
+        elif args.cmd == "skill":
+            errors = sum(emit(str(d), lint_skill(d)) for d in args.skill_dirs)
         elif args.cmd == "orchestrator":
             if not args.skill_dir.is_dir():
                 print("%s: not a directory" % args.skill_dir, file=sys.stderr)

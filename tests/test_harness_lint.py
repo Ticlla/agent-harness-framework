@@ -254,6 +254,13 @@ class OrchestratorLintTest(unittest.TestCase):
                   "grep -q assertEquals <item> && echo BLOCK || echo OK")
         self.assert_fails_with(self.lint(d), "E-PRINT-GATE")
 
+    def test_quoted_name_and_dot_dir_pass_orchestrator_lint(self):
+        d = self.copy()
+        self.edit(d / "SKILL.md", "name: unittest-alias-harness", 'name: "unittest-alias-harness"')
+        proc = subprocess.run([sys.executable, str(LINT), "orchestrator", ".", "--design", str(EXAMPLE_DESIGN)],
+                              cwd=str(d), capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
 
 class ReportLintTest(unittest.TestCase):
     """`harness_lint.py report` and `hash`."""
@@ -294,6 +301,8 @@ class ReportLintTest(unittest.TestCase):
             "## Prompt audit",
             "",
             "Prompt audit: n/a — skipped",
+            "",
+            "Trigger eval: n/a — skill-creator not installed",
             "",
             "## Human sign-off (§8)",
             "",
@@ -366,6 +375,78 @@ class ReportLintTest(unittest.TestCase):
         self.assertEqual(rc, 1, out)
         for code in ("E-REPORT-FIELD", "E-PLACEHOLDER"):
             self.assertIn("ERROR " + code, out)
+
+
+class SkillLintTest(unittest.TestCase):
+    """`harness_lint.py skill` — the frontmatter check that replaced skill-creator's quick_validate."""
+
+    GOOD = "---\nname: demo-skill\ndescription: Does one thing well. Use when you need that thing.\n---\n\n# Demo\n"
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def lint(self, text, folder="demo-skill"):
+        d = Path(self.tmp.name) / folder
+        d.mkdir()
+        (d / "SKILL.md").write_text(text, encoding="utf-8")
+        return run_lint(d, cmd="skill")
+
+    def assert_fails_with(self, result, code):
+        rc, out = result
+        self.assertEqual(rc, 1, out)
+        self.assertIn("ERROR " + code, out)
+
+    def test_every_skill_in_the_repo_passes(self):
+        dirs = sorted(str(p.parent) for p in list(REPO.glob("skills/*/SKILL.md")) + list(REPO.glob("examples/skills/*/SKILL.md")))
+        proc = subprocess.run([sys.executable, str(LINT), "skill", *dirs], capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+        self.assertNotIn("WARN", proc.stdout)
+
+    def test_good_skill_passes(self):
+        self.assertEqual(self.lint(self.GOOD)[0], 0)
+
+    def test_block_scalar_and_quoted_values_pass(self):
+        text = '---\nname: "demo-skill"\ndescription: >\n  Folded: colons are fine here,\n  across lines.\nmetadata:\n  owner: me\n---\n'
+        rc, out = self.lint(text)
+        self.assertEqual(rc, 0, out)
+
+    def test_name_differs_from_folder(self):
+        self.assert_fails_with(self.lint(self.GOOD, folder="other-name"), "E-SKILL-NAME")
+
+    def test_name_not_kebab_case(self):
+        self.assert_fails_with(self.lint(self.GOOD.replace("demo-skill", "Demo_Skill"), folder="Demo_Skill"), "E-SKILL-NAME")
+
+    def test_unquoted_colon_in_description(self):
+        self.assert_fails_with(self.lint(self.GOOD.replace("Use when", "Use: when")), "E-SKILL-YAML")
+
+    def test_unquoted_colon_in_plain_multiline_continuation(self):
+        text = "---\nname: demo-skill\ndescription: First line\n  second line: breaks yaml\n---\n"
+        self.assert_fails_with(self.lint(text), "E-SKILL-YAML")
+
+    def test_missing_description(self):
+        self.assert_fails_with(self.lint("---\nname: demo-skill\n---\n"), "E-SKILL-DESC")
+
+    def test_description_too_long(self):
+        self.assert_fails_with(self.lint(self.GOOD.replace("Does one thing well.", "x" * 1100)), "E-SKILL-DESC")
+
+    def test_angle_brackets_in_description(self):
+        self.assert_fails_with(self.lint(self.GOOD.replace("that thing", "the <thing>")), "E-SKILL-DESC")
+
+    def test_no_frontmatter(self):
+        self.assert_fails_with(self.lint("# Demo\n"), "E-SKILL-YAML")
+
+    def test_missing_skill_md(self):
+        d = Path(self.tmp.name) / "empty-skill"
+        d.mkdir()
+        rc, out = run_lint(d, cmd="skill")
+        self.assertEqual(rc, 1, out)
+        self.assertIn("ERROR E-SKILL-FILE", out)
+
+    def test_unknown_key_only_warns(self):
+        rc, out = self.lint(self.GOOD.replace("---\n\n# Demo", "user-invocable: true\n---\n\n# Demo"))
+        self.assertEqual(rc, 0, out)
+        self.assertIn("WARN W-SKILL-KEY", out)
 
 
 if __name__ == "__main__":

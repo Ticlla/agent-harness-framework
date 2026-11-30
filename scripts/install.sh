@@ -3,7 +3,7 @@
 #
 # Default action: copy the framework skills into ~/.claude/skills (self-contained;
 # the repo can be moved or deleted afterwards and the skills keep working). The
-# default set is the five meta-skills plus `prompt-engineering` (a vendored
+# default set is the four meta-skills plus `prompt-engineering` (a vendored
 # advisory skill that meta-skills consult on demand; see
 # skills/prompt-engineering/PROVENANCE.md).
 #
@@ -19,7 +19,7 @@
 #   --link                          Symlink skills to this repo instead of copying them.
 #                                   Tracks `git pull` live, but the repo must stay in place.
 #   --skills a,b,c                  Comma-separated subset. Default: designer,implementer,
-#                                   validator,enhancer,skill-creator,prompt-engineering.
+#                                   validator,enhancer,prompt-engineering.
 #   --force                         (install) Also replace same-named skills this installer did
 #                                   not create; each is moved to ~/.ahf-backups/<timestamp>/ first.
 #   -y                              Skip confirmation prompts (uninstall). Never implies --force.
@@ -27,18 +27,25 @@
 #
 # Existing skills: install replaces only the copies/links it created itself (the update path).
 # A same-named skill from anywhere else is never deleted: it is skipped (exit 1) unless --force.
+# Retired skills (skill-creator, no longer shipped): copies/links this installer made earlier are
+# removed by install and uninstall; a skill-creator you installed yourself is left alone.
+#
+# Optional: Anthropic's official skill-creator adds skill evals (trigger + A/B) that validator and
+# enhancer use when present. Claude Code: /plugin install example-skills@anthropic-agent-skills
 #
 # Examples:
 #   scripts/install.sh                                   # copy all into ~/.claude/skills
 #   scripts/install.sh install --target cursor          # copy all into ~/.cursor/skills
 #   scripts/install.sh install --link                   # symlink into ~/.claude/skills
-#   scripts/install.sh install --skills skill-creator --force   # replace a foreign one (backed up)
+#   scripts/install.sh install --skills validator --force   # replace a foreign one (backed up)
 #   scripts/install.sh uninstall -y                     # remove all from ~/.claude/skills
 #   scripts/install.sh status                           # show what is installed where
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DEFAULT_SKILLS="designer,implementer,validator,enhancer,skill-creator,prompt-engineering"
+DEFAULT_SKILLS="designer,implementer,validator,enhancer,prompt-engineering"
+# Skills earlier versions installed and this one no longer ships; managed copies are cleaned up.
+RETIRED_SKILLS="skill-creator"
 
 # --- helpers ----------------------------------------------------------------
 
@@ -66,6 +73,9 @@ classify() {
   if [ -L "$p" ]; then
     local real; real="$(cd "$p" 2>/dev/null && pwd -P)" || true
     case "$real" in "$REPO"/skills/*) echo "link"; return ;; esac
+    # A link we made whose target was removed from the repo (a retired skill) dangles.
+    case "$(readlink "$p")" in "$REPO"/skills/*) echo "link"; return ;; esac
+    echo "foreign"; return
   fi
   if [ -d "$p" ] && [ -e "$p/.ahf-installed" ]; then
     echo "copy"; return
@@ -81,6 +91,31 @@ confirm() {
   case "$reply" in y|Y|yes|YES) return 0 ;; *) return 1 ;; esac
 }
 
+# Remove retired skills this installer created earlier (never someone else's copy).
+retire_skills() {
+  local target="$1" skill
+  local retired=()
+  IFS=',' read -r -a retired <<< "$RETIRED_SKILLS"
+  for skill in "${retired[@]}"; do
+    case "$(classify "$target" "$skill")" in
+      link|copy)
+        rm -rf "${target:?}/${skill:?}"
+        info "removed retired $skill (no longer shipped; see the README for the official one)"
+        ;;
+    esac
+  done
+}
+
+# True when some skill-creator is available: in the target dir, or as a Claude Code plugin skill.
+skill_creator_present() {
+  local f
+  [ -r "$1/skill-creator/SKILL.md" ] && return 0
+  for f in "$HOME"/.claude/plugins/cache/*/*/*/skills/skill-creator/SKILL.md; do
+    [ -r "$f" ] && return 0
+  done
+  return 1
+}
+
 # --- actions ----------------------------------------------------------------
 
 do_install() {
@@ -88,15 +123,15 @@ do_install() {
   mkdir -p "$target"
   info "Installing into: $target  (method: $METHOD)"
 
-  # Informational only — installing skills does not need Python, but skill-creator
-  # scripts (init/package/quick_validate) do. Surface the gap before the user hits it.
+  # Informational only — installing skills does not need Python, but the skills' scripts
+  # (harness_lint, scaffold_orchestrator, plan, ...) do. Surface the gap before the user hits it.
   case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*)
-      warn "Windows shell detected: install.sh works here, but skill-creator scripts need Python 3 — use 'python' or 'py -3' (python3 is rarely on PATH on Windows)."
+      warn "Windows shell detected: install.sh works here, but the skills' scripts need Python 3 — use 'python' or 'py -3' (python3 is rarely on PATH on Windows)."
       ;;
   esac
   if ! command -v python3 >/dev/null 2>&1 && ! command -v python >/dev/null 2>&1 && ! command -v py >/dev/null 2>&1; then
-    warn "No Python 3 found on PATH: skill-creator init/package/validate scripts will fail until Python 3 is installed."
+    warn "No Python 3 found on PATH: the skills' scripts (lint, scaffold, PLAN.md state) will fail until Python 3 is installed."
   fi
 
   local skill src dst kind backup backup_root="" rc=0 installed=0
@@ -145,8 +180,13 @@ do_install() {
     fi
     installed=$((installed + 1))
   done
+  retire_skills "$target"
   say ""
   info "Done. $installed skill(s) installed at $target ($METHOD)."
+  if ! skill_creator_present "$target"; then
+    info "Optional: Anthropic's skill-creator adds skill evals (trigger + A/B) for validator/enhancer."
+    say "  Claude Code: /plugin marketplace add anthropics/skills && /plugin install example-skills@anthropic-agent-skills"
+  fi
   if [ -n "$backup_root" ]; then
     info "Replaced skills were backed up to: $backup_root"
   fi
@@ -179,6 +219,15 @@ do_uninstall() {
       foreign)
         warn "$skill exists at target but is not managed by this installer — leaving it untouched."
         ;;
+    esac
+  done
+  # Retired skills: remove our old copies/links too; never mention them otherwise.
+  local retired=()
+  IFS=',' read -r -a retired <<< "$RETIRED_SKILLS"
+  for skill in "${retired[@]}"; do
+    kind="$(classify "$target" "$skill")"
+    case "$kind" in
+      link|copy) to_remove+=("$skill"); printf '  %s %s (%s, retired)\n' "$(color '1;33' '?')" "$skill" "$kind" ;;
     esac
   done
   if [ ${#to_remove[@]} -eq 0 ]; then

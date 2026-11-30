@@ -25,7 +25,7 @@ flowchart LR
   HE -->|optional| HI
 ```
 
-`skill-creator` is used **only inside** `implementer` (init, package).
+The implementer's own scripts do the mechanical work: `scaffold_orchestrator.py` (build/resync) and `package_skill.py` (lint + zip). Anthropic's official `skill-creator` is **optional** and outside the pipeline — use it to author a missing delegate (a §13 gap) and to run skill evals (trigger accuracy, A/B), which `validator` and `enhancer` use when it is installed.
 
 ## Designer vs implementer
 
@@ -33,7 +33,7 @@ flowchart LR
 |--|------------------|---------------------|
 | Writes `skills/` | Never | Yes |
 | Writes §14 | Yes (required) | Copies §14 → orchestrator; backfills if missing |
-| Runs init_skill.py | Never | Yes |
+| Runs `scaffold_orchestrator.py` | Never | Yes |
 
 Full handoff rules: `design-implementer-handoff.md`.
 

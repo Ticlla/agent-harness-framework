@@ -15,7 +15,7 @@ Orchestrate **{TASK_SUMMARY}**. Owns worklist, state, loop, gates and handoff �
 
 {TRIGGERS_FROM_SECTION_13}
 
-Do **not** use for: {ANTI_TRIGGERS — delegate skills, designer, implementer, skill-creator}
+Do **not** use for: {ANTI_TRIGGERS — delegate skills, designer, implementer}
 
 ## Prerequisites
 

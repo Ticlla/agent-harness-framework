@@ -8,6 +8,10 @@ Run: python3 -m unittest tests.test_check_mermaid -v   (stdlib only, Python 3.8+
 """
 
 import importlib.util
+import os
+import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -59,6 +63,34 @@ class CheckMermaidTest(unittest.TestCase):
         labels = [label for label, _ in found]
         self.assertIn("docs/harness-framework/runtime.mmd", labels)
         self.assertTrue(any(l.startswith("harness-designs/unittest-alias-harness/HARNESS_DESIGN.md#") for l in labels))
+
+
+class Utf8OutputTest(unittest.TestCase):
+    """The docstring's promise: UTF-8 output even when the pipe defaults to an ANSI code page."""
+
+    def test_failure_output_is_utf8_with_ansi_pipe_encoding(self):
+        # A fake mermaid-cli that fails with a non-ASCII message (written as UTF-8 bytes, like mmdc).
+        fake_cli = [sys.executable, "-c",
+                    "import sys; sys.stdout.buffer.write('Parse error near \u00a7 \u2014 arrow\\n'.encode('utf-8'));"
+                    " sys.exit(1)"]
+        driver = (
+            "import importlib.util, sys\n"
+            "spec = importlib.util.spec_from_file_location('check_mermaid', %r)\n"
+            "m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)\n"
+            "m.mermaid_cli = lambda: %r\n"
+            "m.diagrams = lambda: [('demo.md#0', 'flowchart TD\\n  A --> B')]\n"
+            "sys.exit(m.main())\n" % (str(SCRIPT), fake_cli)
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            script = os.path.join(tmp, "driver.py")
+            with open(script, "w", encoding="utf-8") as fh:
+                fh.write(driver)
+            env = dict(os.environ, PYTHONIOENCODING="cp1252")
+            proc = subprocess.run([sys.executable, script], capture_output=True, env=env)
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        out = proc.stdout.decode("utf-8")       # raises if check_mermaid wrote cp1252 bytes
+        self.assertIn("FAIL  demo.md#0", out)
+        self.assertIn("\u00a7 \u2014 arrow", out)
 
 
 if __name__ == "__main__":

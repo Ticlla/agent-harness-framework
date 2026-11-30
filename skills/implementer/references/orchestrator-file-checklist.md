@@ -1,6 +1,6 @@
 # Orchestrator skill file checklist
 
-After `init_skill.py <name> --path <home>`. `harness_lint.py orchestrator` (designer skill) machine-checks the items marked **(lint)**; the rest need judgment.
+After `scaffold_orchestrator.py --design <design> --home <home>` (step 2). The script writes the generated files; `harness_lint.py orchestrator` (designer skill) machine-checks the items marked **(lint)**; the rest need judgment.
 
 ## Required
 

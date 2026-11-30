@@ -1,6 +1,6 @@
 # Rules-only harness implementation
 
-When §13 `Implementation mode` is **rules-only**, do **not** run `init_skill.py`.
+When §13 `Implementation mode` is **rules-only**, do **not** run `scaffold_orchestrator.py` (it refuses rules-only designs anyway).
 
 ## Steps
 

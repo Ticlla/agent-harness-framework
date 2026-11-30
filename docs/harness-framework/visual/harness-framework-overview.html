@@ -216,14 +216,14 @@ code { font-family: var(--font-mono); font-size: .8em; background: var(--teal-di
   <section class="section anim" style="--i:5">
     <p class="section-label">Not skill-creator</p>
     <h2>&ldquo;Isn&rsquo;t this just skill-creator?&rdquo;</h2>
-    <p style="font-size:.95rem;color:var(--text-dim);margin-bottom:1rem">No — they compose. <code>skill-creator</code> builds <strong>one step</strong>: how to do a task well. The harness framework designs the <strong>flow around the steps</strong>: which items, in what order, with which gates — reusing the steps you already have. In fact <code>implementer</code> <em>calls</em> skill-creator to author the <strong>orchestrator</strong> skill; delegate steps are reused by reference, and any that are missing get flagged to author separately (with skill-creator). Reach for skill-creator to make a step; reach for the harness framework to engineer the flow that runs steps at scale, provably.</p>
+    <p style="font-size:.95rem;color:var(--text-dim);margin-bottom:1rem">No — they compose. <code>skill-creator</code> builds <strong>one step</strong>: how to do a task well. The harness framework designs the <strong>flow around the steps</strong>: which items, in what order, with which gates — reusing the steps you already have. The <code>implementer</code> builds the <strong>orchestrator</strong> skill with its own scripts; delegate steps are reused by reference, and any that are missing get flagged to author separately — with Anthropic&rsquo;s official skill-creator, whose evals also show whether a skill triggers when it should. Reach for skill-creator to make a step; reach for the harness framework to engineer the flow that runs steps at scale, provably.</p>
     <table>
       <thead><tr><th></th><th>skill-creator</th><th>Harness framework</th></tr></thead>
       <tbody>
         <tr><td><strong>Makes</strong></td><td>One reusable skill (a step)</td><td>A designed workflow that composes skills</td></tr>
         <tr><td><strong>Hard part it solves</strong></td><td>Doing the task well</td><td>The flow + proof: order, gates, trial, nothing skipped</td></tr>
         <tr><td><strong>Ships</strong></td><td><code>skills/&lt;name&gt;/SKILL.md</code></td><td>Design → orchestrator skill → trial run → sign-off</td></tr>
-        <tr><td><strong>Relationship</strong></td><td>The worker</td><td>The production line — and it calls skill-creator to build the orchestrator</td></tr>
+        <tr><td><strong>Relationship</strong></td><td>Builds a worker</td><td>The production line — skill-creator builds any missing worker</td></tr>
       </tbody>
     </table>
   </section>
@@ -294,7 +294,7 @@ flowchart TD
         <tr>
           <td><code>implementer</code></td>
           <td>Design §13 + §14 (<code>HARNESS_DESIGN_PATH</code>)</td>
-          <td><code>skills/&lt;orch&gt;/</code> — <code>SKILL.md</code>, refs, <code>workflow.mermaid.md</code>; packaged via skill-creator. <strong>Rules-only:</strong> <code>AGENTS.md</code> / <code>.cursor/rules/*</code> (no orchestrator skill)</td>
+          <td><code>&lt;home&gt;/&lt;orch&gt;/</code> — <code>scaffold_orchestrator.py</code> writes the generated parts, the implementer fills <code>SKILL.md</code> and refs, lints and packages. <strong>Rules-only:</strong> <code>AGENTS.md</code> / <code>.cursor/rules/*</code> (no orchestrator skill)</td>
           <td>Build / resync only</td>
         </tr>
         <tr>

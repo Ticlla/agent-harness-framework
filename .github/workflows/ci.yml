@@ -25,12 +25,8 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
 
-      - name: quick_validate every skill (framework + example)
-        run: |
-          for s in skills/*/ examples/skills/*/; do
-            printf '%s: ' "$s"
-            python skills/skill-creator/scripts/quick_validate.py "$s"
-          done
+      - name: harness_lint every skill's frontmatter (framework + example)
+        run: python skills/designer/scripts/harness_lint.py skill skills/*/ examples/skills/*/
 
       - name: Unit, contract-drift and example end-to-end tests
         run: python -m unittest discover -s tests -v
@@ -84,14 +80,13 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: quick_validate and Python unit tests on Windows
+      - name: Skill lint and Python unit tests on Windows
         shell: pwsh
         run: |
-          Get-ChildItem skills, examples/skills -Directory | ForEach-Object {
-            python skills/skill-creator/scripts/quick_validate.py $_.FullName
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          }
-          python -m unittest tests.test_harness_lint tests.test_contracts tests.test_runtime_scripts tests.test_check_mermaid -v
+          $dirs = Get-ChildItem skills, examples/skills -Directory | ForEach-Object { $_.FullName }
+          python skills/designer/scripts/harness_lint.py skill @dirs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest tests.test_harness_lint tests.test_contracts tests.test_runtime_scripts tests.test_implementer_scripts tests.test_check_mermaid -v
 
       - name: Scenario tests under Windows PowerShell 5.1
         shell: powershell

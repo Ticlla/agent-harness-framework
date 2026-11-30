@@ -16,7 +16,7 @@ flowchart LR
   end
   subgraph implement [implementer]
     VAL[Validate §13 + §14]
-    INIT[init_skill.py]
+    INIT[scaffold_orchestrator.py]
     MERM[workflow.mermaid.md]
     SKILL[SKILL.md + diagrams]
     VAL --> INIT --> MERM

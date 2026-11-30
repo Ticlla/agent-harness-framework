@@ -14,7 +14,7 @@ Domain skills (code review, req-doc generation, Playwright migration, etc.) live
 
 | Need | Why | Notes |
 |------|-----|-------|
-| **Python 3.8+** | `skill-creator` scripts (`init_skill.py`, `package_skill.py`, `quick_validate.py`) — stdlib only, no `pip` | Windows: `python3` is usually **not** on PATH. Use `python` or `py -3` (e.g. `py -3 skills/skill-creator/scripts/quick_validate.py skills/<name>`). |
+| **Python 3.8+** | The skills' scripts (`harness_lint.py`, `scaffold_orchestrator.py`, `package_skill.py`, `plan.py`, …) — stdlib only, no `pip` | Windows: `python3` is usually **not** on PATH. Use `python` or `py -3` (e.g. `py -3 skills/designer/scripts/harness_lint.py skill skills/<name>`). |
 | **POSIX shell** | `scripts/install.sh` | Windows: run under **Git Bash** or **WSL**. |
 
 ## Quick start
@@ -44,10 +44,11 @@ designer → implementer → validator → run → (enhancer on failure)
 | Skill | Role |
 |-------|------|
 | `designer` | Writes `harness-designs/<orchestrator>/HARNESS_DESIGN.md` (§13+§14) |
-| `implementer` | Scaffolds `skills/<orchestrator>/` via `skill-creator` |
+| `implementer` | Builds `<home>/<orchestrator>/`: `scaffold_orchestrator.py` for the mechanical parts, then the judgment parts, lint, package |
 | `validator` | Smoke-runs one worklist item; writes `VALIDATION_REPORT.md` |
 | `enhancer` | Repairs design/build from failure signals |
-| `skill-creator` | Init/package orchestrator skills (used by implementer) |
+
+**Optional — Anthropic's official `skill-creator`.** Not needed to build harnesses. Installed, it adds skill evals that `validator` (does the orchestrator's description trigger on the right requests?) and `enhancer` (A/B before vs after a patch) use, and it is the tool for authoring a missing delegate. Claude Code: `/plugin marketplace add anthropics/skills`, then `/plugin install example-skills@anthropic-agent-skills`.
 
 Load the skill index from [AGENTS.md](AGENTS.md) before running any meta-skill.
 
@@ -80,7 +81,7 @@ See [docs/harness-framework/runtime.mmd](docs/harness-framework/runtime.mmd) and
 ## Repository layout
 
 ```text
-skills/                  Meta-skills + skill-creator + vendored prompt-engineering
+skills/                  Meta-skills + vendored prompt-engineering
 harness-designs/         Canonical designs + validation reports (catalog in README.md)
 examples/                Worked example: orchestrator + delegate skills + demo target repo
 tests/                   harness_lint, contract-drift, installer and example end-to-end tests
@@ -105,7 +106,7 @@ Meta-skills are prompts, so these are values you state when loading a skill (e.g
 ## Validate & test
 
 ```bash
-python3 skills/skill-creator/scripts/quick_validate.py skills/designer   # each skill you touched
+python3 skills/designer/scripts/harness_lint.py skill skills/designer   # each skill you touched (frontmatter)
 python3 skills/designer/scripts/harness_lint.py design harness-designs/<orch>/HARNESS_DESIGN.md
 python3 skills/designer/scripts/harness_lint.py orchestrator <home>/<orch> --design harness-designs/<orch>/HARNESS_DESIGN.md
 python3 skills/designer/scripts/harness_lint.py report harness-designs/<orch>/VALIDATION_REPORT.md --design harness-designs/<orch>/HARNESS_DESIGN.md
@@ -118,7 +119,7 @@ python3 scripts/check_mermaid.py           # every mermaid diagram renders (need
 
 ## Installing skills locally
 
-Use the bundled installer to copy the framework skills — the five meta-skills
+Use the bundled installer to copy the framework skills — the four meta-skills
 plus the vendored `prompt-engineering` advisory skill — into your agent runtime:
 
 ```bash
@@ -137,7 +138,7 @@ Options: `--link` (symlink to this repo instead of copying, tracks `git pull` li
 
 **Existing skills are never deleted.** Re-running the installer replaces only the copies/links
 it created itself — that is the update path. If the target already holds a same-named skill from
-anywhere else (e.g. your own `skill-creator`), that skill is **skipped**, and the run ends with a
+anywhere else (e.g. your own `validator`), that skill is **skipped**, and the run ends with a
 summary and exit code `1`: your agent keeps loading the existing skill under that name. Pass
 `--force` to replace it anyway — the existing one is first moved to `~/.ahf-backups/<timestamp>/`,
 outside the skills dir so it is not loaded as a duplicate. `-y` never implies `--force`.
@@ -164,7 +165,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 install
 
 ```bash
 # Cursor example — symlink each meta-skill into your skills dir
-for s in designer implementer validator enhancer skill-creator prompt-engineering; do
+for s in designer implementer validator enhancer prompt-engineering; do
   ln -sfn "$(pwd)/skills/$s" ~/.cursor/skills/$s
 done
 ```
@@ -190,9 +191,9 @@ Also install domain skills from your sibling delegate repo when a harness refere
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the full workflow. In short:
 
-1. Design changes → `harness-designs/<orchestrator>/HARNESS_DESIGN.md` (canonical; never edit generated copies under `skills/<orchestrator>/references/` by hand).
+1. Design changes → `harness-designs/<orchestrator>/HARNESS_DESIGN.md` (canonical; never edit generated copies under `<home>/<orchestrator>/references/` by hand).
 2. Meta-skill changes → `skills/{designer,implementer,validator,enhancer}/`.
-3. Run `quick_validate.py` on touched skills before opening a PR.
+3. Run `harness_lint.py skill` on touched skills and the tests before opening a PR.
 
 This project follows the [Contributor Covenant](CODE_OF_CONDUCT.md) code of conduct.
 

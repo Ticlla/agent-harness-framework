@@ -19,7 +19,7 @@ Design a **harness** for **Cursor / agent CLIs** and produce a complete design a
 
 §13 and §14 are **one handoff package**. Do not finish without §14. See `references/design-implementer-handoff.md`.
 
-This skill does **not** create `skills/<orchestrator>/` or run `init_skill.py`.
+This skill does **not** create `<home>/<orchestrator>/` or run the implementer's scripts.
 
 ## When to use
 
@@ -27,7 +27,7 @@ This skill does **not** create `skills/<orchestrator>/` or run `init_skill.py`.
 - Produce `harness-designs/<orchestrator>/HARNESS_DESIGN.md` before implementation
 - Define Mermaid flows for the implementer to copy
 
-Do **not** use for: implementing the orchestrator (`implementer`), feedback-driven fixes (`enhancer`), running migrations (`<orchestrator>`), or generic skill authoring (`skill-creator`).
+Do **not** use for: implementing the orchestrator (`implementer`), feedback-driven fixes (`enhancer`), running migrations (`<orchestrator>`), or generic skill authoring (Anthropic's official `skill-creator`, optional).
 
 ## Inputs to collect (intake)
 
@@ -132,7 +132,7 @@ Load implementer with:
   HARNESS_DESIGN_PATH=harness-designs/<orchestrator>/HARNESS_DESIGN.md
 ```
 
-Do **not** run `init_skill.py` or `package_skill.py`.
+Do **not** run `scaffold_orchestrator.py` or `package_skill.py` (implementer only).
 
 ## Output rules
 
@@ -150,7 +150,7 @@ Do **not** run `init_skill.py` or `package_skill.py`.
 | `implementer` | Reads §13 + §14 → builds orchestrator |
 | `validator` | Smoke-runs the built orchestrator before production trust |
 | `enhancer` | Targeted improvements; may re-run this skill for § refreshes only |
-| `skill-creator` | Used only by implementer |
+| `skill-creator` (official, optional) | Authoring a missing delegate (a §13 gap) with evals; not part of this pipeline |
 
 ## Resources
 

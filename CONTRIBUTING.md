@@ -4,7 +4,7 @@ Thanks for your interest in improving the Agent Harness Framework. This repo hol
 
 ## Ways to contribute
 
-- Bug reports and fixes for the meta-skills (`skills/{designer,implementer,validator,enhancer}`, `skills/skill-creator`)
+- Bug reports and fixes for the meta-skills (`skills/{designer,implementer,validator,enhancer}`) and their scripts
 - Improvements to onboarding docs (`docs/harness-framework/`)
 - New domain profiles, references, or templates that benefit all harnesses
 - Validation-report or design-layout refinements
@@ -24,7 +24,7 @@ designer → implementer → validator → (enhancer on failure)
 3. **Validate any skill you touched** (requires Python 3; on Windows use `python` or `py -3` in place of `python3`):
 
    ```bash
-   python3 skills/skill-creator/scripts/quick_validate.py skills/<name>
+   python3 skills/designer/scripts/harness_lint.py skill skills/<name>
    ```
 
    Every meta-skill (`designer`, `implementer`, `validator`, `enhancer`) must pass before a PR is merged.

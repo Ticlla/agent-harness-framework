@@ -20,7 +20,7 @@ Pick whichever helps your team explain it.
 
 ### Engineered flow
 
-A harness is **workflow design**: you compose skills into a flow — reusing the skills you already have, flagging any missing ones to author separately — and apply harness-engineering principles to it (a deterministic worklist, gates that must pass, a trial on one item, isolation, sign-off). A skill is a step; the harness is the engineered, provable flow around the steps. Not the same as `skill-creator` (which builds one step) — the pipeline *uses* skill-creator to build the orchestrator. → [What is a harness?](what-is-a-harness.md#harness-framework-vs-skill-creator)
+A harness is **workflow design**: you compose skills into a flow — reusing the skills you already have, flagging any missing ones to author separately — and apply harness-engineering principles to it (a deterministic worklist, gates that must pass, a trial on one item, isolation, sign-off). A skill is a step; the harness is the engineered, provable flow around the steps. Not the same as `skill-creator` (which builds one step) — use skill-creator to author a missing step; the harness framework designs the flow around the steps. → [What is a harness?](what-is-a-harness.md#harness-framework-vs-skill-creator)
 
 ### Pain-first
 
