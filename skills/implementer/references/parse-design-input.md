@@ -39,7 +39,7 @@ Fix Mermaid syntax (node IDs, quotes on labels). Update design file §14 before 
 
 ## Consistency check
 
-Before `package_skill.py`:
+Before packaging (`scripts/package_skill.py`):
 
 - Batch flow nodes cover every §3 behavior bullet
 - Skill bundle includes `designer`, `implementer`, orchestrator name, all §6 delegates, and `validator`

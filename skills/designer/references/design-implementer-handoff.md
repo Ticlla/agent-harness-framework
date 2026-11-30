@@ -7,7 +7,7 @@
 | Section | Content | Implementer uses it for |
 |---------|---------|-------------------------|
 | §1–§12 | Architecture, gates, delegates | `references/harness-spec.md`, `skill-delegation.md` |
-| §13 | Orchestrator name, workflow summary, assets list, AGENTS line | `init_skill.py`, SKILL.md body, templates |
+| §13 | Orchestrator name, workflow summary, assets list, AGENTS line | `scaffold_orchestrator.py`, SKILL.md body, templates |
 | §14 | Mermaid: skill bundle + batch flow (+ optional gates) | `assets/workflow.mermaid.md`, `## Workflow diagrams` in SKILL.md |
 
 **Output file:** `harness-designs/<orchestrator>/HARNESS_DESIGN.md` (folder name = §13 orchestrator name).

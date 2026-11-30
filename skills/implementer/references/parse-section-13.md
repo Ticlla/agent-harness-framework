@@ -11,7 +11,7 @@ Heading must match: `## 13. Skill implementation plan` (optional "(required)").
 | Field | Where to find | Used for |
 |-------|---------------|----------|
 | Implementation mode | §13 table row `Implementation mode` | `orchestrator skill` vs `rules-only` |
-| Orchestrator name | Row `New orchestrator skill name` | `init_skill.py` argument |
+| Orchestrator name | Row `New orchestrator skill name` | folder name (`scaffold_orchestrator.py` reads it) |
 | Orchestrator owns | Row `Orchestrator owns` | SKILL.md scope |
 | Delegate skills | Row `Delegate skills` | `skill-delegation.md` |
 | Gaps | Row `New skills needed` / `Gaps` | handoff warnings |
@@ -25,10 +25,6 @@ Copy the fenced block under `### Orchestrator workflow graph` verbatim into orch
 ## Section 14 (Mermaid)
 
 Handled by **`references/parse-design-input.md`** together with §13. Do not implement orchestrator until §14 is resolved.
-
-## skill-creator next steps in §13
-
-Treat as **historical hint** only — **`implementer`** replaces direct user execution of that list.
 
 ## Validation before scaffold
 

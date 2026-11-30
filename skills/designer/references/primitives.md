@@ -48,7 +48,7 @@ cost and recursion risk, so do not sprinkle them across every harness.
 2. **Assume expiry:** Document what model improvement would make each component removable (the design's §10 expiry table).
 3. **Feedforward + feedback:** Combine instructions (feedforward) with automated checks (feedback) before human review.
 4. **Minimal by default:** Add primitives only when the task profile requires them; justify each in HARNESS_DESIGN.md.
-5. **Skills implement runtime:** Map each primitive to either a **delegate skill** (existing), **orchestrator skill** (new via skill-creator), or **repo rules/files** (§12). See `implementation-via-skills.md`.
+5. **Skills implement runtime:** Map each primitive to either a **delegate skill** (existing), **orchestrator skill** (new, built by the implementer), or **repo rules/files** (§12). See `implementation-via-skills.md`.
 
 ## Co-evolution warning
 

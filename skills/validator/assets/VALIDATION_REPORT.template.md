@@ -52,6 +52,10 @@
 
 Prompt audit: {n/a — skipped | clean | N Critical / M Warning — list}
 
+## Trigger eval
+
+Trigger eval: {n/a — skill-creator not installed / not Claude Code | N/M should-trigger, K/L should-not-trigger correct — proposed description, if any}
+
 ## Human sign-off (§8)
 
 - [ ] Operator: gates passed + output looks correct — {name, date}

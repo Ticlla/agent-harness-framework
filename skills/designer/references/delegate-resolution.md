@@ -1,6 +1,6 @@
 # Delegate resolution (single source)
 
-Where delegate skills come from and what §6 must record. Designer step 2, template §6/§13, implementer step 3 and validator preflight check 3 point here instead of restating it; `harness_lint.py design` enforces the sibling-path rule (`E-S6-SIBLING`).
+Where delegate skills come from and what §6 must record. Designer step 2, template §6/§13, implementer step 3 (gap check) and validator preflight check 3 point here instead of restating it; `harness_lint.py design` enforces the sibling-path rule (`E-S6-SIBLING`).
 
 ## Discovery vs resolution
 

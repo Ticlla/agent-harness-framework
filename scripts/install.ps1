@@ -5,7 +5,7 @@
 .DESCRIPTION
   Default action: copy the framework skills into $env:USERPROFILE\.claude\skills (self-contained;
   the repo can be moved or deleted afterwards and the skills keep working). The default set is the
-  five meta-skills plus `prompt-engineering` (a vendored advisory skill).
+  four meta-skills plus `prompt-engineering` (a vendored advisory skill).
 
   PowerShell mirror of scripts/install.sh. Run on Windows PowerShell 5.1+ or PowerShell 7+.
   Keep this file pure ASCII: 5.1 reads BOM-less files as ANSI, and UTF-8 bytes of
@@ -17,6 +17,11 @@
   A same-named skill from anywhere else is never deleted: it is skipped (exit code 1) unless
   -Force, which first moves it to %USERPROFILE%\.ahf-backups\<timestamp>\ and then installs.
   -Yes never implies -Force.
+
+  Retired skills (skill-creator, no longer shipped): copies/links this installer made earlier are
+  removed by install and uninstall; a skill-creator you installed yourself is left alone.
+  Optional: Anthropic's official skill-creator adds skill evals (trigger + A/B) that validator and
+  enhancer use when present. Claude Code: /plugin install example-skills@anthropic-agent-skills
 
 .EXAMPLE
   # copy all into %USERPROFILE%\.claude\skills
@@ -37,7 +42,7 @@
 
 .EXAMPLE
   # replace a same-named skill this installer did not create (it is backed up first)
-  ./scripts/install.ps1 install -Skills skill-creator -Force
+  ./scripts/install.ps1 install -Skills validator -Force
 
 .EXAMPLE
   ./scripts/install.ps1 uninstall -Yes
@@ -61,7 +66,7 @@ param(
   # to %USERPROFILE%\.ahf-backups\<timestamp>\ first. Without -Force they are skipped.
   [switch]$Force,
 
-  # Comma-separated subset. Default: designer,implementer,validator,enhancer,skill-creator,prompt-engineering
+  # Comma-separated subset. Default: designer,implementer,validator,enhancer,prompt-engineering
   [string]$Skills,
 
   # Skip confirmation prompts (uninstall). Never implies -Force.
@@ -71,7 +76,9 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $Repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$DefaultSkills = 'designer,implementer,validator,enhancer,skill-creator,prompt-engineering'
+$DefaultSkills = 'designer,implementer,validator,enhancer,prompt-engineering'
+# Skills earlier versions installed and this one no longer ships; managed copies are cleaned up.
+$RetiredSkills = @('skill-creator')
 
 # --- helpers ----------------------------------------------------------------
 
@@ -92,22 +99,48 @@ function Resolve-TargetPath($t) {
 # Returns 'link' | 'copy' | 'foreign' | 'missing'
 function Get-SkillClass($target, $skill) {
   $p = Join-Path $target $skill
-  if (Test-Path $p) {
-    $item = Get-Item $p -Force
-    if ($item.LinkType -eq 'SymbolicLink') {
-      # .Target is a string[] on Windows PowerShell 5.1; take the first entry.
-      $real = (Resolve-Path @($item.Target)[0] -ErrorAction SilentlyContinue).Path
-      if ($real -and ($real -eq $Repo -or $real.StartsWith("$Repo$([IO.Path]::DirectorySeparatorChar)"))) {
-        return 'link'
-      }
-    }
-    $sentinel = Join-Path $p '.ahf-installed'
-    if ((Test-Path $p -PathType Container) -and (Test-Path $sentinel)) {
-      return 'copy'
-    }
-    return 'foreign'
+  # Get-Item (not Test-Path) so a dangling link - e.g. to a retired skill - is still seen.
+  $item = Get-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue
+  if (-not $item) { return 'missing' }
+  if ($item.LinkType -eq 'SymbolicLink') {
+    # .Target is a string[] on Windows PowerShell 5.1; take the first entry. We create links with
+    # an absolute target, so the raw string identifies our links even when the target is gone.
+    $raw = [string](@($item.Target)[0])
+    $prefix = "$Repo$([IO.Path]::DirectorySeparatorChar)skills"
+    if ($raw.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { return 'link' }
   }
-  return 'missing'
+  $sentinel = Join-Path $p '.ahf-installed'
+  if ((Test-Path -LiteralPath $p -PathType Container) -and (Test-Path -LiteralPath $sentinel)) {
+    return 'copy'
+  }
+  return 'foreign'
+}
+
+# Remove a skill this installer created: a link is deleted as a link (Remove-Item -Recurse on a
+# directory symlink can delete the target's files on Windows PowerShell 5.1).
+function Remove-ManagedSkill($target, $skill) {
+  $p = Join-Path $target $skill
+  if ((Get-SkillClass $target $skill) -eq 'link') { (Get-Item -LiteralPath $p -Force).Delete() }
+  else { Remove-Item -LiteralPath $p -Recurse -Force }
+}
+
+# Retired skills: remove the copies/links this installer created earlier (never anyone else's).
+function Remove-RetiredSkills($target) {
+  foreach ($skill in $RetiredSkills) {
+    if (@('link', 'copy') -contains (Get-SkillClass $target $skill)) {
+      Remove-ManagedSkill $target $skill
+      Write-Info "removed retired $skill (no longer shipped; see the README for the official one)"
+    }
+  }
+}
+
+function Test-SkillCreator($target) {
+  if (Test-Path -LiteralPath (Join-Path $target 'skill-creator\SKILL.md')) { return $true }
+  $cache = Join-Path $env:USERPROFILE '.claude\plugins\cache'
+  if (-not (Test-Path -LiteralPath $cache)) { return $false }
+  $hit = Get-ChildItem -LiteralPath $cache -Recurse -Filter SKILL.md -ErrorAction SilentlyContinue |
+         Where-Object { $_.Directory.Name -eq 'skill-creator' } | Select-Object -First 1
+  return [bool]$hit
 }
 
 function Confirm-Action($msg) {
@@ -124,11 +157,11 @@ function Invoke-Install {
   $method = if ($Link) { 'link' } else { 'copy' }
   Write-Info "Installing into: $target  (method: $method)"
 
-  # Python check (informational). skill-creator scripts (init/package/quick_validate) need Python 3.
+  # Python check (informational). The skills' scripts (lint, scaffold, PLAN.md state) need Python 3.
   # Get-Command with several names instead of '??' (PowerShell 7+ only; this script must parse on 5.1).
   $py = Get-Command python, python3, py -ErrorAction SilentlyContinue | Select-Object -First 1
   if (-not $py) {
-    Write-Warn "No Python 3 found on PATH: skill-creator init/package/validate scripts will fail until Python 3 is installed."
+    Write-Warn "No Python 3 found on PATH: the skills' scripts (lint, scaffold, PLAN.md state) will fail until Python 3 is installed."
   }
 
   $rc = 0
@@ -190,7 +223,12 @@ function Invoke-Install {
     $installed++
   }
   Write-Host ''
+  Remove-RetiredSkills $target
   Write-Info "Done. $installed skill(s) installed at $target ($method)."
+  if (-not (Test-SkillCreator $target)) {
+    Write-Info "Optional: Anthropic's skill-creator adds skill evals (trigger + A/B) for validator/enhancer."
+    Write-Host "  Claude Code: /plugin marketplace add anthropics/skills, then /plugin install example-skills@anthropic-agent-skills"
+  }
   if ($backupRoot) { Write-Info "Replaced skills were backed up to: $backupRoot" }
   if ($skipped.Count -gt 0) {
     $list = $skipped -join ','
@@ -220,6 +258,13 @@ function Invoke-Uninstall {
       default   { $toRemove += $skill; Write-Host "  ? $skill ($kind)" -ForegroundColor Yellow }
     }
   }
+  # Retired skills: remove our old copies/links too; never mention them otherwise.
+  foreach ($skill in $RetiredSkills) {
+    $kind = Get-SkillClass $target $skill
+    if (@('link', 'copy') -contains $kind) {
+      $toRemove += $skill; Write-Host "  ? $skill ($kind, retired)" -ForegroundColor Yellow
+    }
+  }
   if ($toRemove.Count -eq 0) {
     Write-Ok "Nothing to remove."
     return
@@ -229,10 +274,7 @@ function Invoke-Uninstall {
     Write-Info "Aborted (nothing changed)."; return
   }
   foreach ($skill in $toRemove) {
-    $p = Join-Path $target $skill
-    # Links: delete the link only (Remove-Item -Recurse can empty the target on 5.1).
-    if ((Get-SkillClass $target $skill) -eq 'link') { (Get-Item -LiteralPath $p -Force).Delete() }
-    else { Remove-Item -LiteralPath $p -Recurse -Force }
+    Remove-ManagedSkill $target $skill
     Write-Ok "removed $skill"
   }
   Write-Host ''

@@ -55,5 +55,4 @@ Users install `skills/<orchestrator>/` only. They do **not** need `harness-desig
 - `implementer` — reads `HARNESS_DESIGN_PATH`, writes `<home>/<orchestrator>/`
 - `validator` — smoke-runs a built orchestrator, writes `harness-designs/<orchestrator>/VALIDATION_REPORT.md`
 - `enhancer` — feedback loop on meta skills and/or one instance; may re-run designer/implementer/validator
-- `skill-creator` — init/package (used by implementer)
 - `prompt-engineering` — vendored advisory skill, consulted on demand

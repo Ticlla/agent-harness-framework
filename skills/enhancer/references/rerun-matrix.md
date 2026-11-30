@@ -69,6 +69,6 @@ Additional rounds require explicit user request. The validator↔enhancer cycle 
 ## Validation after re-run
 
 1. `design-implementer-handoff.md` checklist
-2. `package_skill.py skills/<orchestrator> skills/skill-creator/dist` if orchestrator exists
+2. `<implementer skill>/scripts/package_skill.py <home>/<orchestrator> --out dist` if orchestrator exists
 3. Report zip path and trigger phrase from §13
 4. If behavior changed: mark the old `VALIDATION_REPORT.md` `stale` and hand back to `validator`

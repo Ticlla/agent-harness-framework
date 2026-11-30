@@ -29,7 +29,7 @@ Do **not** use for:
 - Brand-new harness from scratch → `designer`
 - First orchestrator scaffold with no prior design → `implementer`
 - Editing delegate skills unless the user explicitly requests it
-- Generic skill authoring unrelated to harnesses → `skill-creator`
+- Generic skill authoring unrelated to harnesses → Anthropic's official `skill-creator` (optional)
 
 ## Operating modes
 
@@ -127,8 +127,9 @@ Load implementer with:
 ### 6. Validate and report
 
 - If the instance changed: `python3 <designer skill>/scripts/harness_lint.py design <design>` (and `orchestrator <home>/<orchestrator> --design <design>` after the implementer sync) — exit 0 — then the judgment items of `../designer/references/design-implementer-handoff.md`
-- If orchestrator touched: `python3 <skill-creator>/scripts/package_skill.py <home>/<orchestrator> <skill-creator>/dist`
+- If orchestrator touched: `python3 <implementer skill>/scripts/package_skill.py <home>/<orchestrator> --out dist`
 - Summarize: mode, files changed, meta vs instance, re-runs performed, optional "extract lesson to meta?" if instance-only fix might generalize
+- Optional A/B check (Claude Code + Anthropic's official `skill-creator` installed): when a patch changes how a skill behaves, run skill-creator's eval loop on 2–3 realistic prompts with the **old** version (snapshot it before patching) as baseline and the patched one as candidate; record pass rates in the brief. Advisory — it never replaces the validator re-run.
 
 ## System triggers (suggested handling)
 
@@ -155,7 +156,7 @@ The root-cause vocabulary (`failed handoff | drift | runtime mismatch`) is defin
 | `validator` | Upstream signal source (failure block = `system` intake) **and** downstream re-validation target after a behavioral patch |
 | `designer` | Greenfield / major redesign; delegated partial re-run |
 | `implementer` | Build/sync orchestrator; delegated after instance patch |
-| `skill-creator` | Used only inside implementer (not by enhancer directly) |
+| `skill-creator` (official, optional) | A/B comparison of a skill before/after a patch (step 6), when installed |
 | `<orchestrator>` | Runtime; enhancer does not execute migration/review workflows |
 
 ## Resources

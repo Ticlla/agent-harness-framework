@@ -33,13 +33,13 @@ A skill teaches the agent how to do one step. A harness designs the *flow* that 
 
 They don't compete — they compose. `skill-creator` builds **one step**: how to do a task well, shipped as `skills/<name>/SKILL.md`. The harness framework designs the **flow around the steps** — which items, in what order, with which gates — reusing the steps you already have.
 
-In fact the harness framework *uses* skill-creator: `implementer` calls it (`init_skill.py` / `package_skill.py`) to author the **orchestrator** skill itself. Delegate steps are reused by reference (resolved by name at runtime); any that are missing get flagged as gaps in the handoff, to be authored separately with skill-creator — the pipeline does **not** auto-create or copy delegate skills.
+They meet at the gaps. The `implementer` builds the **orchestrator** skill with its own scripts (`scaffold_orchestrator.py`, `package_skill.py`). Delegate steps are reused by reference (resolved by name at runtime); any that are missing get flagged as gaps in the handoff — author those with Anthropic's official skill-creator, whose evals also show whether a skill triggers when it should. The pipeline does **not** auto-create or copy delegate skills.
 
 | | skill-creator | Harness framework |
 |---|---|---|
 | Makes | One reusable skill (a step) | A designed workflow that composes skills |
 | Solves | Doing the task well | The flow + proof: order, gates, trial, nothing skipped |
-| Relationship | The worker | The production line — and it calls skill-creator to build the orchestrator |
+| Relationship | Builds a worker | The production line — skill-creator builds any missing worker |
 
 Reach for **skill-creator** to make a step; reach for the **harness framework** to engineer the provable flow that runs steps at scale.
 

@@ -155,7 +155,7 @@ Environment gaps from §6 (delegates to install) are setup checkpoints here.
 
 ## 13. Skill implementation plan (required)
 
-<!-- How to implement this harness via implementer + skill-creator. See references/implementation-via-skills.md -->
+<!-- How the implementer builds this harness (scaffold_orchestrator.py + the judgment parts). See references/implementation-via-skills.md -->
 
 | Item | Value |
 |------|--------|

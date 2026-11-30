@@ -22,7 +22,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 
 # Maintained prose. Vendored skills keep their upstream text; the review note is historical.
-EXCLUDE = ("skills/prompt-engineering/", "skills/skill-creator/", "docs/codex_feedback_")
+EXCLUDE = ("skills/prompt-engineering/", "docs/codex_feedback_")
 
 
 def maintained(*suffixes):
@@ -46,11 +46,17 @@ STALE = {
     r"install-dir-authoritative|install-dir path": "resolution roots (delegate-resolution.md)",
     r"Five-skill pipeline": "four meta-skills + the orchestrator",
     r"<short>": "worktree path placeholder is <wt>",
+    r"quick_validate|init_skill|(?<!/)skills/skill-creator|skill-creator/(?:scripts|dist)":
+        "skill-creator is no longer vendored: harness_lint.py skill, scaffold_orchestrator.py, package_skill.py",
     r"\.\./designer/scripts/harness_lint\.py": "use <designer skill>/scripts/harness_lint.py (shell cwd is repo root)",
     r"&& echo \"?BLOCK[^|\n]*\|\| echo": "print-only gate (gate-rules.md §1) — only allowed when quoted as the anti-pattern",
 }
 # Files that quote an anti-pattern on purpose, to name it.
 ALLOWED = {
+    r"quick_validate|init_skill|(?<!/)skills/skill-creator|skill-creator/(?:scripts|dist)": {
+        "skills/designer/scripts/harness_lint.py",   # names the check it replaced
+        "tests/test_harness_lint.py",
+    },
     r"&& echo \"?BLOCK[^|\n]*\|\| echo": {"skills/designer/references/gate-rules.md",
                                            "skills/designer/assets/HARNESS_DESIGN.template.md",
                                            "skills/designer/SKILL.md",

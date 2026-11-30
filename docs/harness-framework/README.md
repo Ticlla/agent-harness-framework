@@ -17,7 +17,7 @@ Pipeline: `designer` → `implementer` → `validator` → run → (`enhancer` o
 | Stage | Input | Output | Scope |
 |-------|-------|--------|-------|
 | **designer** | domain + primitives | `harness-designs/<orch>/HARNESS_DESIGN.md` (§13 plan + §14 mermaid) | design only, no build |
-| **implementer** | design §13/§14 | `skills/<orch>/` scaffold (SKILL.md + refs + workflow.mermaid.md), packaged via skill-creator | build only |
+| **implementer** | design §13/§14 | `<home>/<orch>/`: `scaffold_orchestrator.py` writes the generated parts (design copy, workflow.mermaid.md, runtime scripts); the implementer fills the rest, lints and packages | build only |
 | **validator** | built orchestrator (or rules-only artifacts) + design §2/§7 | **orchestrator-skill:** smoke-run 1 worklist item (2 when §2 `Batch shape` is `batch`) in a throwaway git worktree, execute §7 gates, human sign-off → `VALIDATION_REPORT.md`. **rules-only:** static artifact review + sign-off (no smoke-run) | proof it runs (or rules are sound); throwaway |
 | **enhancer** | feedback / fail signals | EnhancementBrief → targeted patches to designer/implementer/harness, re-runs upstream stages | repair loop |
 

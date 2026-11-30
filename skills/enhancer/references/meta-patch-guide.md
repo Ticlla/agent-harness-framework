@@ -36,6 +36,6 @@ Edit **only** what fixes the generalized failure. Prefer references and checklis
 
 Re-run **designer/implementer on an instance** only when user wants to **regression-test** a harness against new rules.
 
-## skill-creator
+## Rescaffolding
 
-Enhancer does **not** run `init_skill.py` on meta skills unless user asks to rescaffold. Use direct edits to `SKILL.md` and `references/`.
+Enhancer does **not** run `scaffold_orchestrator.py` itself; an instance resync goes through the implementer (`UPDATE_IN_PLACE=true`). Meta skills are edited directly (`SKILL.md`, `references/`, `scripts/`).

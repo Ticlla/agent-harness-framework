@@ -2,7 +2,6 @@
 
 > Generated copy of design §14 (canonical: `harness-designs/unittest-alias-harness/HARNESS_DESIGN.md`).
 
-
 ## Skill bundle
 
 ```mermaid

@@ -45,7 +45,7 @@ try {
   Write-Host '== fresh install'
   Run-Installer install -Target $T
   Check 'exit 0' ($rc -eq 0)
-  Check '6 installed' ($out -match 'Done\. 6 skill\(s\) installed')
+  Check '5 installed' ($out -match 'Done\. 5 skill\(s\) installed')
   Check 'sentinel present' (Test-Path (Join-Path (Skill 'designer') '.ahf-installed'))
 
   Write-Host '== reinstall over our copies'
@@ -54,14 +54,14 @@ try {
   Check 'no nesting' (-not (Test-Path (Join-Path (Skill 'designer') 'designer')))
 
   Write-Host '== foreign real dir (default: skip)'
-  Remove-Item (Skill 'skill-creator') -Recurse -Force
-  New-Item -ItemType Directory -Path (Skill 'skill-creator') | Out-Null
-  Set-Content -Path (Join-Path (Skill 'skill-creator') 'SKILL.md') -Value 'MY OWN'
+  Remove-Item (Skill 'prompt-engineering') -Recurse -Force
+  New-Item -ItemType Directory -Path (Skill 'prompt-engineering') | Out-Null
+  Set-Content -Path (Join-Path (Skill 'prompt-engineering') 'SKILL.md') -Value 'MY OWN'
   Run-Installer install -Target $T
   Check 'exit 1' ($rc -eq 1)
-  Check 'foreign content intact' ((Get-Content (Join-Path (Skill 'skill-creator') 'SKILL.md')) -eq 'MY OWN')
-  Check 'summary names it' ($out -match 'NOT installed.*skill-creator')
-  Check 'others installed' ($out -match 'Done\. 5 skill\(s\) installed')
+  Check 'foreign content intact' ((Get-Content (Join-Path (Skill 'prompt-engineering') 'SKILL.md')) -eq 'MY OWN')
+  Check 'summary names it' ($out -match 'NOT installed.*prompt-engineering')
+  Check 'others installed' ($out -match 'Done\. 4 skill\(s\) installed')
 
   Write-Host '== foreign + -Yes (must still skip)'
   Run-Installer install -Target $T -Yes
@@ -70,10 +70,10 @@ try {
   Write-Host '== foreign + -Force (backup, then replace)'
   Run-Installer install -Target $T -Force
   $bk = Get-ChildItem (Join-Path $FakeProfile '.ahf-backups') -Directory -ErrorAction SilentlyContinue |
-        ForEach-Object { Join-Path $_.FullName 'skill-creator' } | Select-Object -First 1
+        ForEach-Object { Join-Path $_.FullName 'prompt-engineering' } | Select-Object -First 1
   Check 'exit 0' ($rc -eq 0)
   Check 'backup has original' ($bk -and ((Get-Content (Join-Path $bk 'SKILL.md')) -eq 'MY OWN'))
-  Check 'ours installed' (Test-Path (Join-Path (Skill 'skill-creator') '.ahf-installed'))
+  Check 'ours installed' (Test-Path (Join-Path (Skill 'prompt-engineering') '.ahf-installed'))
 
   Write-Host '== copy -> link -> copy (repo must survive)'
   Run-Installer install -Target $T -Link
@@ -89,6 +89,23 @@ try {
   Run-Installer uninstall -Target $T -Skills designer -Yes
   Check 'link gone' (-not (Test-Path (Skill 'designer')))
   Check 'repo skill intact' (Test-Path (Join-Path $Repo 'skills\designer\SKILL.md'))
+
+  Write-Host '== retired skill-creator: our old copy is removed, a foreign one is kept'
+  $sc = Skill 'skill-creator'
+  New-Item -ItemType Directory -Path $sc -Force | Out-Null
+  Set-Content -Path (Join-Path $sc 'SKILL.md') -Value 'old'
+  New-Item -Path (Join-Path $sc '.ahf-installed') -ItemType File -Force | Out-Null
+  Run-Installer install -Target $T -Skills designer
+  Check 'managed copy removed' (-not (Test-Path $sc))
+  Check 'says retired' ($out -match 'removed retired skill-creator')
+  New-Item -ItemType Directory -Path $sc -Force | Out-Null
+  Set-Content -Path (Join-Path $sc 'SKILL.md') -Value 'MINE'
+  Run-Installer install -Target $T -Skills designer
+  Check 'foreign skill-creator kept' ((Get-Content (Join-Path $sc 'SKILL.md')) -eq 'MINE')
+  Check 'no optional hint when present' (-not ($out -match 'Optional: Anthropic'))
+  Remove-Item $sc -Recurse -Force
+  Run-Installer install -Target $T -Skills designer
+  Check 'optional hint when absent' ($out -match 'Optional: Anthropic')
 
   Write-Host '== uninstall leaves foreign alone'
   Run-Installer install -Target $T
