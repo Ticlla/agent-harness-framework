@@ -26,6 +26,10 @@ Run the orchestrator across **both** in one pass and confirm: it advances past i
 
 For `Batch shape: single`, one item is enough; do not inflate the run.
 
+## Fresh-session smoke (Claude Code)
+
+The independent session (`smoke-run-worktree.md` step 4) must not be told item names: naming files routes the request to the delegate. Its request limits the run **by count** ("only the first 2 items of the plan"), so the smoke items are the **first one or two items in §3 selector order**, not a hand-picked canonical one. Before the run, list the worklist and record those items; if they are unrepresentative (all edge cases, an unmet external dependency), tell the operator and either accept them as a harder smoke or prepare a target state whose first items are representative. An item that ends `blocked` for a reason the design expects (a delegate refusal, an app bug outside scope) is a valid smoke outcome, not a harness failure.
+
 ## Record in the report
 
 - The item id / path.

@@ -36,6 +36,11 @@
 - Worktree: {path} (discarded after run)
 - Base SHA (`<base>` for §7 scope gates): {`git -C <wt> rev-parse HEAD` right after creation}
 - Bootstrap (§2): {commands run, or none}
+- Session: {independent (claude -p, model …) via smoke_run.py | in-session (no Claude Code CLI)}
+- Orchestrator loaded by name: {yes | no | n-a (in-session)}
+- Request: {exact request given to the session, incl. operator pre-authorizations}
+- Work done: {N commit(s), M uncommitted path(s) | none | n/a}
+- Transcript: {path, or n-a}
 - Orchestrator executed on item(s): {yes / no}
 - Branches created by the run: {none, or names — deleted with operator OK yes/no}
 
