@@ -1,0 +1,6 @@
+# LF everywhere, on every OS: generated files (scaffold_orchestrator.py), the tests that compare
+# them byte for byte, and the bash scripts all assume LF. PowerShell 5.1 and 7 read LF files fine.
+* text=auto eol=lf
+
+*.png binary
+*.gif binary

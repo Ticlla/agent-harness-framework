@@ -107,6 +107,12 @@ def resync_batch_flow(skill_text, batch_flow):
     return skill_text[:m.start(1)] + new_section + skill_text[m.end(1):]
 
 
+def write_lf(path, content):
+    """Write with LF line endings on every OS (Path.write_text has no newline= before 3.10)."""
+    with open(str(path), "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(content)
+
+
 class Writer:
     def __init__(self, root):
         self.root, self.log = root, []
@@ -125,7 +131,7 @@ class Writer:
         else:
             status = "created"
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(content, encoding="utf-8", newline="\n")
+        write_lf(path, content)
         self.log.append((status, rel))
 
 
@@ -176,7 +182,7 @@ def main(argv=None):
         old = skill_md.read_text(encoding="utf-8")
         new = resync_batch_flow(old, facts["batch_flow"])
         if new != old:
-            skill_md.write_text(new, encoding="utf-8", newline="\n")
+            write_lf(skill_md, new)
             out.log.append(("updated", "SKILL.md (batch flow resynced from §14)"))
         else:
             out.log.append(("kept", "SKILL.md"))
