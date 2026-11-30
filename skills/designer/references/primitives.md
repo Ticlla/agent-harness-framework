@@ -4,14 +4,14 @@ Agent = **model** + **harness**. Everything that is not the model is harness. Us
 
 ## Core primitives
 
-| Primitive | Problem solved | Typical Cursor artifacts |
+| Primitive | Problem solved | Typical runtime artifacts |
 |-----------|----------------|-------------------------|
 | Agent loop | Turn structure, termination, retries | Rules for when to stop; hook stages |
 | Planning & decomposition | Long tasks exceed one context | PLAN.md, milestones, scope boundaries |
 | Context delivery & compaction | Context rot, cost, wrong scope | Rules for what to read; skills for retrieval |
 | Tool design | Model cannot act on the world | MCP, built-in tools, schema discipline |
 | Skills & MCP | Domain workflows, integrations | `.cursor/skills`, MCP server list |
-| Permissions & authorization | Safety, least privilege | AGENTS.md allow/deny; approval hooks |
+| Permissions & authorization | Safety, least privilege | AGENTS.md allow/deny; approval hooks; `runtime-enforcement.md` |
 | Memory & state | Cross-session continuity | Memory files, journals, vector stores |
 | Task runners & orchestration | Parallelism, subagents | Subagent rules, handoff format |
 | Prompt self-management (runtime) | Orchestrator must reformulate or improve its own sub-prompts mid-run (long, ambiguous, failure-prone tasks) | Self-reflection loop, sub-prompt decomposition, candidate-selection rules |
@@ -45,7 +45,7 @@ cost and recursion risk, so do not sprinkle them across every harness.
 ## Design principles (always apply)
 
 1. **Behavior → harness feature:** State desired agent behavior, then name the harness component that enables it.
-2. **Assume expiry:** Document what model improvement would make each component removable (see templates/HARNESS_CHECKLIST.md).
+2. **Assume expiry:** Document what model improvement would make each component removable (the design's §10 expiry table).
 3. **Feedforward + feedback:** Combine instructions (feedforward) with automated checks (feedback) before human review.
 4. **Minimal by default:** Add primitives only when the task profile requires them; justify each in HARNESS_DESIGN.md.
 5. **Skills implement runtime:** Map each primitive to either a **delegate skill** (existing), **orchestrator skill** (new via skill-creator), or **repo rules/files** (§12). See `implementation-via-skills.md`.

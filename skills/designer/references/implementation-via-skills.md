@@ -2,7 +2,7 @@
 
 A harness ships as **design doc + Mermaid + orchestrator skill**. In this repo: design under `harness-designs/<orchestrator>/`, runtime under `skills/<orchestrator>/`. See `harness-design-layout.md`.
 
-## Five-skill pipeline
+## Pipeline (four meta-skills + the orchestrator)
 
 | Step | Skill | Artifacts |
 |------|-------|-----------|
@@ -46,8 +46,8 @@ Full handoff rules: `design-implementer-handoff.md`.
 
 ## When orchestrator is not needed
 
-§13 `rules-only` → implementer uses `implementer/references/rules-only.md`; no §14 in orchestrator (optional diagram in design only).
+§13 `rules-only` → implementer uses `../../implementer/references/rules-only.md`; no §14 in orchestrator (optional diagram in design only).
 
 ## Naming
 
-- Orchestrator: `{domain}-{task}-harness` (e.g. `jet-p0-migration-harness`)
+- Orchestrator: `{domain}-{task}-harness` (e.g. `unittest-alias-harness`, the worked example in `examples/`)

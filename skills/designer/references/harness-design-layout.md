@@ -8,15 +8,14 @@ This repository ships **installable skills** under `skills/` and **design source
 |---------|------|
 | Design (canonical, edit here) | `harness-designs/<orchestrator>/HARNESS_DESIGN.md` |
 | Catalog | `harness-designs/README.md` |
-| Runtime skill | `skills/<orchestrator>/` |
-| Design copy (ships with skill zip) | `skills/<orchestrator>/references/HARNESS_DESIGN.md` |
-| Root pointer only | `HARNESS_DESIGN.md` → links to catalog |
+| Runtime skill | `<home>/<orchestrator>/` (§13 home; default `skills/`) |
+| Design copy (ships with skill zip) | `<home>/<orchestrator>/references/HARNESS_DESIGN.md` (generated, read-only) |
 
 `<orchestrator>` must match §13 **New orchestrator skill name** (kebab-case, suffix `-harness` recommended).
 
 ## Catalog (`harness-designs/README.md`)
 
-This repo ships an empty catalog at `harness-designs/README.md` (header + column row only). Any skill that "updates the catalog" must **append rows there**; **create the file from the template below only if missing** (e.g. in a fork without the file) using exactly this shape (do not invent columns):
+This repo ships the catalog at `harness-designs/README.md` in exactly the shape below. Any skill that "updates the catalog" must **append rows there**; **create the file from the template below only if missing** (e.g. in a fork without the file) using exactly this shape (do not invent columns):
 
 ```markdown
 # Harness designs catalog
@@ -53,6 +52,8 @@ Users install `skills/<orchestrator>/` only. They do **not** need `harness-desig
 ## Meta skills (always under skills/)
 
 - `designer` — writes `harness-designs/`
-- `implementer` — reads `HARNESS_DESIGN_PATH`, writes `skills/<orchestrator>/`
-- `enhancer` — feedback loop on meta skills and/or one instance; may re-run designer/implementer
+- `implementer` — reads `HARNESS_DESIGN_PATH`, writes `<home>/<orchestrator>/`
+- `validator` — smoke-runs a built orchestrator, writes `harness-designs/<orchestrator>/VALIDATION_REPORT.md`
+- `enhancer` — feedback loop on meta skills and/or one instance; may re-run designer/implementer/validator
 - `skill-creator` — init/package (used by implementer)
+- `prompt-engineering` — vendored advisory skill, consulted on demand

@@ -15,7 +15,7 @@ A short contract produced **before** file edits. Keeps multi-message user feedba
 | **Target files** | Explicit list of paths to edit |
 | **Out of scope** | What will not be changed |
 | **Patches** | Numbered list of concrete edits |
-| **Re-run plan** | `none` \| `designer` \| `implementer` \| `both` + scope notes |
+| **Re-run plan** | `none` or any of `designer` / `implementer` / `validator` + scope notes |
 | **Validation** | Checklist items to run after patches |
 
 ## Optional fields
@@ -42,4 +42,4 @@ Confirm with the user when:
 - Orchestrator rename/delete
 - User has not said to apply yet
 
-For a single clear fix ("add §7 command X to jet-p0"), brief in chat and apply is acceptable.
+For a single clear fix ("add §7 command X to unittest-alias-harness"), brief in chat and apply is acceptable.

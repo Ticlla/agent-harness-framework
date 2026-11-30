@@ -9,8 +9,8 @@ Close the **feedback loop** on the harness framework. This skill improves:
 
 | Layer | What it is | Typical paths |
 |-------|------------|---------------|
-| **Meta** | Skills that build any harness | `skills/designer/`, `skills/implementer/` |
-| **Instance** | One concrete harness | `harness-designs/<orchestrator>/`, `skills/<orchestrator>/` |
+| **Meta** | Skills that design, build and validate any harness | `skills/designer/`, `skills/implementer/`, `skills/validator/`, `skills/enhancer/` |
+| **Instance** | One concrete harness | `harness-designs/<orchestrator>/`, `<home>/<orchestrator>/` |
 
 It **does not** replace greenfield design (`designer`), first-time build (`implementer`), or runtime execution (`<orchestrator>`). It **orchestrates** targeted edits and optional re-runs of those skills.
 
@@ -28,14 +28,14 @@ Do **not** use for:
 
 - Brand-new harness from scratch → `designer`
 - First orchestrator scaffold with no prior design → `implementer`
-- Editing delegate skills (`jet-smoke-to-playwright`, etc.) unless user explicitly requests
+- Editing delegate skills unless the user explicitly requests it
 - Generic skill authoring unrelated to harnesses → `skill-creator`
 
 ## Operating modes
 
 | Mode | Layer | When |
 |------|-------|------|
-| `meta-only` | Designer / implementer skills only | Process/template/checklist fix |
+| `meta-only` | Meta skills only (designer / implementer / validator / enhancer) | Process/template/checklist/lint fix |
 | `instance-only` | One `<orchestrator>` | This harness is wrong; pipeline skills are fine |
 | `full-loop` | Meta then instance | Pattern will repeat; fix pipeline + current harness |
 
@@ -91,7 +91,7 @@ Follow `references/classification.md`. Document decision in the brief.
 
 **Stale-report rule (instance):** the same behavioral change invalidates any prior `harness-designs/<orchestrator>/VALIDATION_REPORT.md` — set its `Status: stale` (note which § changed). A stale report is not a valid production precondition; the orchestrator must be re-validated. See `references/rerun-matrix.md`.
 
-**Version bump:** increment `> Version N` or `Designed: YYYY-MM-DD` in the design header after instance edits.
+**Version bump:** increment `Version: N` in the design header after instance edits. The validation report pins a content hash, so `harness_lint.py report --design` flags a `validated` report as stale on its own.
 
 **Do not** modify delegate skill bodies unless the user explicitly requests.
 
@@ -126,7 +126,7 @@ Load implementer with:
 
 ### 6. Validate and report
 
-- Designer/implementer handoff checklist if instance changed: `../designer/references/design-implementer-handoff.md`
+- If the instance changed: `python3 ../designer/scripts/harness_lint.py design <design>` (and `orchestrator <home>/<orchestrator> --design <design>` after the implementer sync) — exit 0 — then the judgment items of `../designer/references/design-implementer-handoff.md`
 - If orchestrator touched: `python3 skills/skill-creator/scripts/package_skill.py skills/<orchestrator> skills/skill-creator/dist`
 - Summarize: mode, files changed, meta vs instance, re-runs performed, optional "extract lesson to meta?" if instance-only fix might generalize
 

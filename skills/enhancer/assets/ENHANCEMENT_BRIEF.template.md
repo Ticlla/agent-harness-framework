@@ -32,11 +32,14 @@
 | Skill | Run? | Scope |
 |-------|------|-------|
 | designer | yes/no | {sections or none} |
-| implementer | yes/no | HARNESS_DESIGN_PATH=... |
+| implementer | yes/no | HARNESS_DESIGN_PATH=... UPDATE_IN_PLACE=true |
+| validator | yes/no | re-validate after a behavioral change (old report → stale) |
 
 ## Validation
 
-- [ ] Handoff checklist (if instance)
+- [ ] `harness_lint.py design` / `orchestrator` exit 0 (if instance)
+- [ ] Handoff checklist judgment items (if instance)
+- [ ] Repo tests pass (if meta)
 - [ ] package_skill.py (if orchestrator changed)
 - [ ] User confirmation (if large change)
 

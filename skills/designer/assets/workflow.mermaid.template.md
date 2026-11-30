@@ -1,6 +1,6 @@
 # Workflow diagrams — {ORCHESTRATOR_NAME}
 
-> Template for HARNESS_DESIGN.md §14. implementer copies to `skills/{ORCHESTRATOR_NAME}/assets/workflow.mermaid.md`.
+> Template for HARNESS_DESIGN.md §14. The implementer copies the filled §14 to `<home>/{ORCHESTRATOR_NAME}/assets/workflow.mermaid.md`.
 
 ## Skill bundle
 
@@ -8,7 +8,7 @@
 flowchart LR
   HD[designer] -->|HARNESS_DESIGN.md| HI[implementer]
   HI -->|creates| OR[{ORCHESTRATOR_NAME}]
-  OR --> HV[validator]
+  HV[validator] -.->|smoke-runs| OR
   OR --> D1[{DELEGATE_1}]
   OR --> D2[{DELEGATE_2}]
 ```
@@ -17,14 +17,18 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-  Start([Start]) --> Intake[Intake]
-  Intake --> Setup[Setup / worktree]
+  Start([Start]) --> Resume[Read PLAN.md: resume at first in-progress or todo]
+  Resume --> Setup[Setup worktree + bootstrap]
   Setup --> Loop{More work?}
-  Loop -->|yes| Work[Delegate sub-workflow]
-  Work --> Gates[Verification gates]
+  Loop -->|yes| Base[Record base SHA]
+  Base --> Work[Delegate sub-workflow on one item]
+  Work --> Gates[§7 gates]
   Gates --> Pass{Pass?}
-  Pass -->|no| Work
-  Pass -->|yes| Loop
+  Pass -->|no, attempts left| Revert[Revert item to base] --> Work
+  Pass -->|no, attempts spent| Blocked[Mark blocked + reason]
+  Pass -->|yes| Done[Mark done]
+  Blocked --> Loop
+  Done --> Loop
   Loop -->|no| HITL[Human review]
   HITL --> End([End])
 ```

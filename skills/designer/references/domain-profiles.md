@@ -7,6 +7,7 @@ Use these profiles to bias primitive selection. A profile is not a rigid templat
 | Signals in user request | Profile |
 |-------------------------|---------|
 | PR review, diff, lint, standards, security review | `codereview` |
+| Migrate, port, upgrade or codemod many files/tests/repos (source → target) | `migration` |
 | Test generation, coverage, CI, eval harness, flaky tests | `test` |
 | UX, UI, specs, design tokens, Figma, accessibility | `design` |
 | Copy, campaigns, brand, SEO, content calendar | `marketing` |
@@ -21,7 +22,7 @@ For agent-enabled repos, also note which **existing skills** under `skills/` are
 
 **Goal:** Correct, scoped feedback on changes without rewriting the whole repo.
 
-| Priority | Primitive | Cursor-oriented lever |
+| Priority | Primitive | Runtime lever |
 |----------|-----------|------------------------|
 | High | Verification loop | Rules that require running tests/linters on touched paths |
 | High | Context delivery | Diff-first context; exclude unrelated modules |
@@ -35,7 +36,7 @@ For agent-enabled repos, also note which **existing skills** under `skills/` are
 
 **Goal:** Reliable tests and eval signals, not one-off scripts.
 
-| Priority | Primitive | Cursor-oriented lever |
+| Priority | Primitive | Runtime lever |
 |----------|-----------|------------------------|
 | High | Verification & CI | Explicit test commands in rules; fail-closed completion |
 | High | Sandbox | Isolated test env; no prod credentials |
@@ -43,9 +44,7 @@ For agent-enabled repos, also note which **existing skills** under `skills/` are
 | Medium | Agent loop | Plan → implement test → run → fix loop |
 | Low | Marketing / brand context | Omit unless testing content pipelines |
 
-**Migration/porting sub-type (source repo → target repo).** When the harness translates artifacts (tests, code, configs) from a source to a target, the design **must** add two orchestrator-level gates (the conversion *delegate* authors the output; the harness only gates + tracks):
-- **Fidelity parity:** every source assertion/behavior is represented in the target output or **explicitly waived with a reason**. No silent erosion. A soft heuristic (e.g. target assertion count < source check count → ⚠️) can feed a human review.
-- **Source→target data/dependency mapping:** map source fixtures/data/env to target equivalents; on **no equivalent**, escalate / mark `blocked` — never fabricate. Record mappings in the memory file.
+Test *migrations* (porting a suite to a new framework) use the `migration` profile below.
 
 **Executable-artifact gate (any profile whose deliverable *runs*).** When the harness produces an artifact that executes — a codemod, transform, generator, or script — presence of the right files is **never** a sufficient definition of done. §7/§8 **must** include:
 - an **execution gate** — the artifact runs green against its own fixtures (a shape/presence check can pass a transform that throws on every input);
@@ -53,11 +52,27 @@ For agent-enabled repos, also note which **existing skills** under `skills/` are
 
 Rationale: shape-grading once scored a codemod 6/6 that threw on every fixture and pinned a non-existent dependency version — both invisible until the artifact was actually executed.
 
+## Profile: migration
+
+**Goal:** Every item in a source→target worklist converted, gated and tracked — none silently skipped, none fabricated. The core use case of this framework; usually `Batch shape: batch`.
+
+| Priority | Primitive | Runtime lever |
+|----------|-----------|---------------|
+| High | Planning & state | Deterministic worklist; `PLAN.md` via `scripts/plan.py` (resume, skip-done) |
+| High | Verification | Run + flake + scope-lock + fidelity-parity gates per item (`gate-rules.md`) |
+| High | Human-in-the-loop | Data-mapping approval up front; fidelity review before merge |
+| Medium | Agent loop | One item per iteration, bounded retries, then `blocked` |
+| Medium | Context delivery | One subagent per item; orchestrator keeps only state |
+
+The conversion *delegate* authors the output; the harness only gates and tracks. Two orchestrator-level gates are mandatory (details in `gate-rules.md` §5):
+- **Fidelity parity:** every source assertion/behavior is represented in the target or **explicitly waived with a reason** — no silent erosion. A deterministic proxy (assertion count before vs after) is a script gate; the full review is a §8 judgment gate.
+- **Source→target data/dependency mapping:** map source fixtures/data/env to target equivalents; on **no equivalent**, mark the item `blocked` and escalate — never fabricate.
+
 ## Profile: design
 
 **Goal:** Human-aligned visuals and specs with iterative feedback.
 
-| Priority | Primitive | Cursor-oriented lever |
+| Priority | Primitive | Runtime lever |
 |----------|-----------|------------------------|
 | High | Human-in-the-loop | Checkpoints before implementation commits |
 | High | Context delivery | DESIGN.md / tokens; progressive spec loading |
@@ -69,7 +84,7 @@ Rationale: shape-grading once scored a codemod 6/6 that threw on every fixture a
 
 **Goal:** On-brand, reviewable content with guardrails.
 
-| Priority | Primitive | Cursor-oriented lever |
+| Priority | Primitive | Runtime lever |
 |----------|-----------|------------------------|
 | High | Human-in-the-loop | Brand/legal review gates |
 | High | Permissions | No publishing credentials in agent context |
@@ -81,7 +96,7 @@ Rationale: shape-grading once scored a codemod 6/6 that threw on every fixture a
 
 **Goal:** Ship correct code with agent-first velocity.
 
-| Priority | Primitive | Cursor-oriented lever |
+| Priority | Primitive | Runtime lever |
 |----------|-----------|------------------------|
 | High | Agent loop | Observe → plan → act → verify |
 | High | Context delivery | Scoped reads; compaction for long tasks |
@@ -94,7 +109,7 @@ Rationale: shape-grading once scored a codemod 6/6 that threw on every fixture a
 
 **Goal:** Safe automation against production systems.
 
-| Priority | Primitive | Cursor-oriented lever |
+| Priority | Primitive | Runtime lever |
 |----------|-----------|------------------------|
 | High | Permissions & authorization | Explicit allowlists; no silent prod changes |
 | High | Observability | Log/trace discipline in rules |

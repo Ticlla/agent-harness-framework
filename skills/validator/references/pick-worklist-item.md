@@ -1,6 +1,6 @@
 # Pick the worklist item(s)
 
-Validation runs the orchestrator on **one** item by default — a representative smoke test, not the full batch. **Migration / batch-processing** domains run a **two-item** smoke (see below) so the batch loop is exercised at least once.
+Validation runs the orchestrator on **one** item by default — a representative smoke test, not the full batch. When §2 `Batch shape` is **`batch`**, it runs a **two-item** smoke (see below) so the batch loop is exercised at least once.
 
 ## Source of the worklist
 
@@ -15,16 +15,16 @@ Prefer, in order:
 
 Avoid: the largest item, known-flaky items, or items with unmet external dependencies — those test the environment, not the harness.
 
-## Batch domains → two-item smoke
+## Batch shape → two-item smoke
 
-When §1 domain is **migration** or **batch-processing**, a single item never exercises the control logic that most often breaks: the `More work?` loop, cross-item dedup / skip-already-done, and clean termination after the last item. For these domains, pick **two** items in the same worktree run:
+When §2 `Batch shape` is **`batch`** (any domain), a single item never exercises the control logic that most often breaks: the `More work?` loop, cross-item dedup / skip-already-done, and clean termination after the last item. For these domains, pick **two** items in the same worktree run:
 
 1. the canonical item (above), then
 2. a second item of the dominant shape — ideally one that should be **skipped** if the worklist already contains prior work (to exercise dedup), else simply the next item.
 
 Run the orchestrator across **both** in one pass and confirm: it advances past item 1, applies the skip/dedup rule on item 2 if applicable, and **terminates** instead of looping. This is still a smoke (2 items), not a full batch — record that limit in the report.
 
-For all other domains, one item is enough; do not inflate the run.
+For `Batch shape: single`, one item is enough; do not inflate the run.
 
 ## Record in the report
 

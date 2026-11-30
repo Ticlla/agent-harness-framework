@@ -13,7 +13,7 @@ This is a **meta skill** (operates on any harness). It does not get its own `HAR
 
 ## Scope — and what it does NOT prove
 
-- **Unit smoke, not batch.** Validation runs the orchestrator on **one** item (or **two** for `migration`/`batch-processing` domains — see step 3). It proves the happy path runs end-to-end and the §7 gates execute. A one-item run does **not** exercise batch behavior (worklist loop, cross-item dedup, exhaustion/termination, cross-item state); the two-item run exercises that boundary **once** but is still not a full batch. Full-batch behavior remains unproven until a real run.
+- **Unit smoke, not batch.** Validation runs the orchestrator on **one** item (or **two** when §2 `Batch shape` is `batch` — see step 3). It proves the happy path runs end-to-end and the §7 gates execute. A one-item run does **not** exercise batch behavior (worklist loop, cross-item dedup, exhaustion/termination, cross-item state); the two-item run exercises that boundary **once** but is still not a full batch. Full-batch behavior remains unproven until a real run.
 - **Advisory gate, not enforced.** A `validated` report is the expected precondition for a production batch, but nothing hard-blocks running an unvalidated orchestrator. The convention is: do not trust a harness on a real batch without a current `validated` report.
 
 ## Input contract (from implementer)
@@ -55,7 +55,7 @@ If **orchestrator-skill** → resolve the **orchestrator home** from §13 (defau
 
 ### 2. Light preflight (fail-fast, orchestrator-skill only)
 
-Run the orchestrator-skill checks in `references/preflight-checklist.md`: files present; §7 gates **runnable-shaped** (command + where-to-run + filter syntax); **deterministic gates are machine-checked** (a deterministic check expressed as prose = fail — §7 gate executability rule); §6 delegates resolve at the orchestrator home. This is a sanity gate — **not** the enhancer's full drift matrix (`../enhancer/references/instance-patch-guide.md` owns deep drift).
+Run the orchestrator-skill checks in `references/preflight-checklist.md`: design + orchestrator lint (`harness_lint.py`); files present; §7 gates **runnable-shaped** (command + where-to-run + filter syntax); **deterministic gates are machine-checked** (a deterministic check expressed as prose = fail — §7 gate executability rule); §6 delegates resolve at the orchestrator home. This is a sanity gate — **not** the enhancer's full drift matrix (`../enhancer/references/instance-patch-guide.md` owns deep drift).
 
 **If preflight fails → skip the smoke-run, jump to step 7 with `failed`. Never run a broken skill.**
 
@@ -63,7 +63,7 @@ Run the orchestrator-skill checks in `references/preflight-checklist.md`: files 
 
 ### 3. Pick worklist item(s)
 
-Per `references/pick-worklist-item.md`: from the deterministic §3 selector, pick the smallest/canonical representative. For `migration`/`batch-processing` domains (§1), pick a **second** item too, to exercise the loop/dedup/termination boundary once (two-item smoke). Record the item(s) + why in the report. If the selector is ambiguous, ask the operator.
+Per `references/pick-worklist-item.md`: from the deterministic §3 selector, pick the smallest/canonical representative. When §2 `Batch shape` is `batch`, pick a **second** item too, to exercise the loop/dedup/termination boundary once (two-item smoke). Record the item(s) + why in the report. If the selector is ambiguous, ask the operator.
 
 ### 4. Smoke-run in an isolated worktree
 
@@ -79,7 +79,7 @@ Present the local `git diff` (in the worktree) + gate results to the operator. T
 
 ### 7. Emit VALIDATION_REPORT.md
 
-Write `harness-designs/<orchestrator>/VALIDATION_REPORT.md` from `assets/VALIDATION_REPORT.template.md` + chat summary. Status `validated` **only if** every §7 gate passed **and** the operator signed off; otherwise `failed`.
+Write `harness-designs/<orchestrator>/VALIDATION_REPORT.md` from `assets/VALIDATION_REPORT.template.md` + chat summary. Status `validated` **only if** every §7 gate passed **and** the operator signed off; otherwise `failed`. Fill the design hash with `python3 ../designer/scripts/harness_lint.py hash <HARNESS_DESIGN_PATH>`, then run `python3 ../designer/scripts/harness_lint.py report <report> --design <HARNESS_DESIGN_PATH>` — it must exit 0 (status/enum fields, gate rows consistent with the status, sign-off, hash).
 
 ### 8. On `failed` → hand off to enhancer
 
@@ -99,7 +99,7 @@ Always — pass or fail. Leave the target repo working tree clean; nothing pushe
 - Worktree is always discarded.
 - `rules-only` harness → no smoke-run; review generated artifacts + sign-off only (see `references/preflight-checklist.md` for the exact rules-only checks).
 - Read-only on the design and orchestrator skill — fixes are the enhancer's job.
-- **Minimal smoke scope** — default **one** worklist item; **two** for `migration`/`batch-processing` domains (step 3). A `validated` report covers that smoke path only, **not** full batch behavior (loop/dedup/termination across the whole worklist). Pin the design version validated (report header) so the badge can be detected as stale after an enhancer edit.
+- **Minimal smoke scope** — default **one** worklist item; **two** when §2 `Batch shape` is `batch` (step 3). A `validated` report covers that smoke path only, **not** full batch behavior (loop/dedup/termination across the whole worklist). Pin the design by content hash (report header, `sha256:` of the canonical design); `harness_lint.py report --design` then flags a `validated` report as stale as soon as the design changes.
 - Bounded loop — escalate to the operator after 2 `failed` rounds instead of re-signalling the enhancer again.
 
 ## Relationship to other skills
@@ -110,7 +110,7 @@ Always — pass or fail. Leave the target repo working tree clean; nothing pushe
 | `implementer` | Upstream — builds the orchestrator under test |
 | `validator` | This skill — behavioral smoke-run + human sign-off → VALIDATION_REPORT |
 | `enhancer` | Downstream on `failed` — consumes the failure signal |
-| worktree skill (optional) | Isolation for the smoke-run **only if** §2/§13 names one (e.g. `fusion-worktree` for Nuxt); else plain `git worktree` |
+| worktree skill (optional) | Isolation for the smoke-run **only if** §2/§13 names one (e.g. a skill that also assigns a dev-server port); else plain `git worktree` |
 | `<orchestrator>` | The thing under test (validator runs it once, in isolation) |
 
 ## Resources

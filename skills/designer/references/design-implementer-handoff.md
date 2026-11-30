@@ -16,17 +16,18 @@
 
 Designer confirms:
 
-- [ ] `scripts/harness_lint.py design <path>` (in the designer skill) **exits 0** — it machine-checks the deterministic items below (sections, §13 fields and mode, kebab-case name = folder, §14 mermaid blocks, §6 delegates in both §14 diagrams, install-dir delegate paths, no leftover placeholders, no print-only gates); the remaining items need judgment
+- [ ] `scripts/harness_lint.py design <path>` (in the designer skill) **exits 0** — it machine-checks the deterministic items below (sections, §13 fields and mode, kebab-case name = folder, §14 mermaid blocks, §6 delegates in both §14 diagrams, resolved delegate paths, no leftover placeholders, no print-only gates); the remaining items need judgment
 
 - [ ] §13 `Implementation mode` is set
 - [ ] §13 orchestrator name is kebab-case and matches folder under `harness-designs/`
-- [ ] §13 `Orchestrator home` is set (this repo `skills/` or an external repo/dir); §6 records each delegate's location and they are available (installed or co-located) at that home
+- [ ] §13 `Orchestrator home` is set (this repo `skills/` or an external repo/dir); §6 records each delegate's **resolved path** per `delegate-resolution.md`, and environment gaps are §8 setup checkpoints
+- [ ] §2 names the **target runtime**, the **batch shape** (`batch`/`single`) and the **worktree bootstrap** (or `none`)
 - [ ] Row added/updated in `harness-designs/README.md` (create the file from the Catalog template in `harness-design-layout.md` if it does not exist yet)
 - [ ] §14 has at least two `mermaid` fenced blocks (bundle + batch flow)
 - [ ] §14 batch flow matches §3 behaviors and §13 ASCII graph (if present)
 - [ ] §6 delegate table matches §14 skill-bundle **and** delegation-graph nodes
 - [ ] **Delegate input contract:** for any §6 delegate that **transforms** orchestrator inputs (prepend mention/tag, strip prefix, rewrite paths/URLs, wrap payload), document the contract in §6 (`Input contract` column or bullet per row). §3 must state orchestrator passes runbook/source text **unchanged** unless the design explicitly assigns normalization to the orchestrator (never both orchestrator and delegate).
-- [ ] §7 gate commands are copy-paste-ready (one defined placeholder convention; no concrete/placeholder mix for the same arg)
+- [ ] §7 follows `gate-rules.md`: gate commands are copy-paste-ready (one defined placeholder convention; no concrete/placeholder mix for the same arg); retries are bounded (§3 states max attempts)
 - [ ] §7 scope checks exit non-zero on violation and see every change since `<base>` (a SHA recorded before the item's work): untracked files, both sides of a rename, and already-committed changes — `git status --porcelain` alone misses commits and renames, `git diff --name-only` alone misses untracked files (see the template §7 example); §3 states the record-`<base>` step
 - [ ] (harness operates on real repos) §2 names real source/target repo paths; §7 run command + scope-lock path verified against the actual target repo (not invented)
 - [ ] (batch/migration harness) §3 worklist/selection source is deterministic (tag/header/dir/manifest/suite), not "ask the user"
@@ -55,7 +56,7 @@ Implementer **rejects or pauses** if:
 
 - No Python 3 interpreter detected (`python3` → `python` → `py -3`) → stop and tell the user to install Python 3 before scaffolding (Windows: `python3` is usually absent from PATH — use `python` or `py -3`)
 - §13 missing → ask to run `designer`
-- `HARNESS_DESIGN_PATH` points at repo-root `HARNESS_DESIGN.md` (pointer only) → use `harness-designs/<name>/HARNESS_DESIGN.md`
+- `HARNESS_DESIGN_PATH` does not point at `harness-designs/<name>/HARNESS_DESIGN.md` → stop; designs live only there
 - §14 missing → derive Mermaid per `mermaid-diagrams.md`, then **append §14 to the source design file** under `harness-designs/`
 - §14 present but invalid → fix syntax, sync with §13, update design file §14
 

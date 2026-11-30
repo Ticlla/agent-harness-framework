@@ -31,14 +31,14 @@ Use `assets/workflow.mermaid.template.md` as a starting point.
 
 ### 1. Skill bundle (`flowchart LR`)
 
-- `designer` → `implementer` → orchestrator → `validator` → each delegate from §6
+- `designer` → `implementer` → orchestrator → each delegate from §6; `validator` points at the orchestrator with a dashed `smoke-runs` edge
 - Label edges: `harness-designs/<name>/HARNESS_DESIGN.md`, `skills/<name>/`
 - `validator` smoke-runs the orchestrator before runtime; on fail it routes to `enhancer`
 
 ### 2. Orchestrator batch flow (`flowchart TD`)
 
 - Mirror §3 behaviors and §13 workflow graph
-- Include decisions, delegate loads, gates, HITL, terminal PR/merge
+- Include resume from PLAN.md, record base, delegate loads, gates, **bounded retry** (attempts left → revert + retry; attempts spent → `blocked`), HITL, terminal PR/merge — never an unbounded `fail → retry` back-edge
 
 ### 3. Verification subflow (recommended)
 

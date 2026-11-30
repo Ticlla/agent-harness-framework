@@ -2,19 +2,20 @@
 
 ## Definitions
 
-**Meta** — Skills and references that define **how every harness is designed and built**:
+**Meta** — skills and references that define **how every harness is designed, built and validated**:
 
-- `skills/designer/` (templates, primitives/profiles, §14 rules)
-- `skills/implementer/` (parse §13/§14, scaffold, package)
-- Shared handoff docs under `designer/references/` (e.g. `design-implementer-handoff.md`)
+- `skills/designer/` (template, contracts in `references/` — gate rules, delegate resolution, runtime enforcement — profiles, §14 rules, `scripts/harness_lint.py`)
+- `skills/implementer/` (parse §13/§14, scaffold, orchestrator template, `assets/scripts/`, package)
+- `skills/validator/` (preflight, smoke-run, report template)
+- `skills/enhancer/` (this skill — classification, briefs, re-run rules)
 
-**Instance** — **One** named orchestrator and its design:
+**Instance** — **one** named orchestrator and its design:
 
-- `harness-designs/<orchestrator>/HARNESS_DESIGN.md`
-- `skills/<orchestrator>/` (SKILL.md, references, assets)
+- `harness-designs/<orchestrator>/HARNESS_DESIGN.md` (+ `VALIDATION_REPORT.md`)
+- `<home>/<orchestrator>/` (SKILL.md, references, assets, scripts)
 - Optional: `harness-designs/<orchestrator>/ENHANCEMENT.md`, `FEEDBACK.log`
 
-`<orchestrator>` is kebab-case and matches the folder name (e.g. `jet-p0-migration-harness`).
+`<orchestrator>` is kebab-case and matches the folder name (e.g. `unittest-alias-harness`, the worked example).
 
 ## Decision tree
 
@@ -24,7 +25,7 @@ Feedback about "the pipeline" or "always" or "every harness"?
   NO  → continue
 
 Feedback names a specific orchestrator or HARNESS_DESIGN_PATH?
-  YES → instance (or full-loop if designer/implementer caused it)
+  YES → instance (or full-loop if a meta skill caused it)
   NO  → ask user which orchestrator, or treat as meta if about templates only
 ```
 
@@ -33,28 +34,27 @@ Feedback names a specific orchestrator or HARNESS_DESIGN_PATH?
 | User says | Layer |
 |-----------|--------|
 | "§7 must always include shell commands in every design" | Meta |
-| "jet-p0 is missing flake gate in SKILL.md" | Instance |
-| "Implementer never copies §7 — fix that and update jet-p0" | full-loop |
-| "Runbook has @ada but send skill also tags — double mention" | full-loop (§6 input contract + delegate fix) |
-| "Harness study reports are text-only — need mermaid diagrams" | full-loop (§3 diagram contract + Gate 6 + report refresh) |
-| "Add HITL before PR in JET migration harness" | Instance |
-| "Handoff checklist should require two mermaid blocks" | Meta |
-| "Designer should add a primitive-selection step for §1–§12" | Meta |
+| "unittest-alias-harness is missing the flake gate in SKILL.md" | Instance |
+| "The implementer never copies §7 — fix that and update unittest-alias-harness" | full-loop |
+| "The runbook already @mentions the team and the notify skill adds one too — double mention" | full-loop (§6 input contract + orchestrator pass-through rule) |
+| "The generated reports are text-only — they need diagrams" | full-loop (§3 output contract + a §7 gate that checks it + report refresh) |
+| "Add a human checkpoint before the PR in this harness" | Instance |
+| "The handoff checklist should require two mermaid blocks" | Meta (and a `harness_lint` check) |
+| "The validator should catch gates that only print BLOCK" | Meta |
 
 ## Both layers (full-loop)
 
 Use **full-loop** when:
 
-1. Instance is wrong **because** meta allowed or caused it (missing checklist, weak parse rule), and
+1. Instance is wrong **because** meta allowed or caused it (missing checklist item, weak lint or parse rule), and
 2. Fixing only the instance would leave the next harness broken the same way.
 
-Order: **meta first** (small, targeted patch), then **instance** (design §§), then **implementer sync**.
+Order: **meta first** (small, targeted patch — prefer a `harness_lint` check over a new checklist line when the rule is deterministic), then **instance** (design §§), then **implementer sync**, then **validator**.
 
 ## Out of scope for enhancer
 
 | Topic | Use instead |
 |-------|-------------|
 | New harness from zero | `designer` |
-| Convert one JET test | `jet-smoke-to-playwright` / `jet-to-playwright` |
-| Worktree setup | `fusion-worktree` |
-| Run migration batch | `<orchestrator>` |
+| Converting one item by hand | the delegate skill named in §6 |
+| Running the batch | `<orchestrator>` |

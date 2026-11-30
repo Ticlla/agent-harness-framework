@@ -35,9 +35,9 @@ If missing, ask briefly (max one message):
 
 1. **Task domain** — `references/domain-profiles.md`
 2. **Outcome** — one sentence for "done"
-3. **Constraints** — risk, autonomy, multi-session
+3. **Constraints** — risk, autonomy, multi-session, **target runtime** (Claude Code / Cursor / Gemini CLI / other) and **batch shape** (`batch` = a worklist of many items, `single` = one unit)
 4. **Real repos** — actual source repo(s) the harness reads and target repo(s) it writes (paths). Required if the harness operates on real codebases.
-5. **Existing skills (multi-repo)** — delegates may live beyond this repo. **Discovery** scans this repo (`AGENTS.md`/`skills/`), the install dir (`~/.claude/skills`, `~/.cursor/skills`), and sibling repos (`../*/skills/`); **resolution is install-dir-authoritative** — see step 2.
+5. **Existing skills (multi-repo)** — delegates may live beyond this repo; discovery scans widely, but resolution follows the runtime's roots — see step 2 and `references/delegate-resolution.md`.
 6. **Orchestrator name** — kebab-case; becomes `harness-designs/<name>/` (must not collide with existing catalog in `harness-designs/README.md`)
 7. **Orchestrator home** — repo/dir where the orchestrator skill will be authored. Default: this repo's `skills/`. May be another skills repo or install dir — record it in §13.
 
@@ -49,13 +49,7 @@ Map to `references/domain-profiles.md`; note hybrids in §2.
 
 ### 2. Inventory delegate skills (multi-repo)
 
-**Discovery** may scan all skill locations (this repo, install dirs, sibling `../*/skills/`) to find what exists. **Resolution is install-dir-authoritative**: the orchestrator runtime loads delegates by name from the **install dir** (`~/.claude/skills`, or `~/.cursor/skills` for Cursor targets) — that is where the framework's `install.sh` puts its own skills and where sibling-repo skills must be installed or symlinked.
-
-Rules:
-
-1. **§6 must record the resolved install path** per delegate (e.g. `~/.claude/skills/<name>`) — not just a name or a sibling-repo path. The validator checks that exact path.
-2. A delegate found only in a sibling repo (`../<repo>/skills/<name>`) and **not** present in the install dir is an **environment gap**: record it in §6 with the fix ("install/symlink `../<repo>/skills/<name>` into `~/.claude/skills/`") and flag it in §8 as a setup checkpoint — never assume the runtime will scan the sibling repo.
-3. Shadowing: if the same skill name exists in more than one location, §6 records which one the install dir actually serves and notes the duplicates. Do not silently rely on scan order.
+Follow `references/delegate-resolution.md` (single source): **discover** in this repo, the resolution roots and sibling `../*/skills/`; **record in §6 the resolved path** in a root of the §2 target runtime (e.g. `~/.claude/skills/<name>`). A delegate found only in a sibling repo is an environment gap: record its install fix in §6 and a setup checkpoint in §8 — never the sibling path (the lint rejects it). Note shadowed duplicates.
 
 List delegates in §6 (reference only — do not copy their procedures). Do not propose creating a skill that already exists in any scanned location.
 
@@ -82,7 +76,7 @@ Read `references/primitives.md` and the matching profile in `references/domain-p
 
 ### 5. Draft §1–§12
 
-Use `assets/HARNESS_DESIGN.template.md`. Complete architecture, §6 delegates, §7 gates, §10 expiry. Fill §2 repos, §3 worklist source, §7 commands/paths, and §12 conventions **from step 3 recon** — not from assumption.
+Use `assets/HARNESS_DESIGN.template.md`. Complete architecture, §6 delegates, §7 gates (rules: `references/gate-rules.md`), §10 expiry. In §4, name the **runtime lever** for each primitive and any enforcement from `references/runtime-enforcement.md`. Fill §2 repos, §3 worklist source, §7 commands/paths, and §12 conventions **from step 3 recon** — not from assumption.
 
 **§7 gate executability rule:** a gate expressing a **deterministic** check (count, threshold, regex/form, path shape, presence, resolution) MUST be an executable command or `scripts/` invocation **that exits non-zero when the check fails** — never prose for the model to "verify", and never a command that only prints its verdict (`… && echo BLOCK || echo OK` exits 0 either way, so a BLOCK passes anything that chains gates by exit code). Prose gates are only for **human-judgment** checks and must say so ("§8 judgment gate"). A deterministic check written as a checklist item is unverifiable at runtime — the validator's preflight fails it.
 
@@ -96,7 +90,7 @@ Fill orchestrator name (= output folder name), workflow summary, assets, AGENTS 
 
 The §13 orchestrator prompt *is* a system prompt. Consult the vendored `prompt-engineering` skill before finalizing it:
 
-1. **Model guide** — load the guide matching the target runtime model from `../prompt-engineering/references/`: `claude-fable5-prompting.md` (Fable 5 / Opus 4.8), `gpt56-sol-prompting.md` (GPT-5.6), `gpt5-family-prompting.md` (GPT-5.x), or `gemini3-family-prompting.md` (Gemini). If the design does not pin a model, state that.
+1. **Model guide** — load the guide matching the target runtime model from `../prompt-engineering/references/`: `claude-fable5-prompting.md` (Claude 5 family — Fable/Mythos 5 and the closest guide for newer 5.x models), `claude-family-prompting.md` (Claude 4.x), `gpt56-sol-prompting.md` (GPT-5.6), `gpt5-family-prompting.md` (GPT-5.x), or `gemini3-family-prompting.md` (Gemini). The guides are a dated vendored copy — `scripts/check_vendored_drift.py` shows whether fresher upstream guidance exists. If the design does not pin a model, state that.
 2. **Audit** — run the 8-dimension checklist in `../prompt-engineering/references/prompt-audit-checklist.md` on the drafted prompt; fix any Critical/Warning items you can.
 
 Record a one-line self-report in §13 so the consultation is accountable, not silent:
@@ -111,7 +105,7 @@ This step is not gating — §13 is valid without it — but you must record the
 
 1. Start from `assets/workflow.mermaid.template.md` (replace placeholders).
 2. Follow `references/mermaid-diagrams.md`:
-   - **Skill bundle** — designer → implementer → orchestrator → delegates
+   - **Skill bundle** — designer → implementer → orchestrator → delegates, plus validator smoke-running the orchestrator
    - **Batch flow** — must match §3 behaviors and §13 graph
    - **Verification** (recommended) — §7 gates as `flowchart LR`
    - **Delegation graph** — orchestrator + §6 delegates, nodes are skill names, plain edges
@@ -129,7 +123,7 @@ Run the design lint — it **must exit 0** (fix every `ERROR`; `WARN` is advisor
 python3 <this skill's dir>/scripts/harness_lint.py design harness-designs/<orchestrator>/HARNESS_DESIGN.md
 ```
 
-It machine-checks the deterministic handoff items: sections §1–§14, §13 fields and mode, kebab-case name = folder, §14 mermaid blocks, every §6 delegate in both §14 diagrams, install-dir delegate paths, leftover placeholders, and print-only §7 gates. Then run the checklist in `references/design-implementer-handoff.md` for the judgment items the lint cannot check.
+It machine-checks the deterministic handoff items: sections §1–§14, §13 fields and mode, kebab-case name = folder, §14 mermaid blocks, every §6 delegate in both §14 diagrams, resolved delegate paths, leftover placeholders, and print-only §7 gates. Then run the checklist in `references/design-implementer-handoff.md` for the judgment items the lint cannot check.
 
 Tell the user:
 
@@ -167,6 +161,9 @@ Do **not** run `init_skill.py` or `package_skill.py`.
 | `references/domain-profiles.md` | Domain priorities |
 | `references/primitives.md` | Primitive catalog |
 | `references/harness-design-layout.md` | Multi-harness paths |
+| `references/delegate-resolution.md` | Where delegates resolve; what §6 records (single source) |
+| `references/gate-rules.md` | What a §7 gate must be (single source) |
+| `references/runtime-enforcement.md` | Hooks/permissions that enforce gates in the target runtime |
 | `../prompt-engineering/` | Vendored advisory skill — model-specific guides + 8-dimension prompt audit for the §13 orchestrator prompt (load on demand) |
 | `assets/HARNESS_DESIGN.template.md` | Design skeleton |
 | `assets/workflow.mermaid.template.md` | §14 starter |
