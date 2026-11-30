@@ -36,7 +36,8 @@ Treat as **historical hint** only — **`implementer`** replaces direct user exe
 - [ ] Orchestrator name is kebab-case, no spaces
 - [ ] At least one delegate OR explicit rules-only mode
 - [ ] §7 verification commands present in design (copy into orchestrator SKILL.md)
-- [ ] Every deterministic §7 gate maps to an executable command/script (§7 gate executability rule) — prose-only deterministic gates = stop and ask for a design fix; "§8 judgment gate" labels are the only manual gates allowed
+- [ ] `harness_lint.py design` exits 0 (designer skill `scripts/`) — covers required fields, kebab-case name, print-only gates
+- [ ] Every deterministic §7 gate maps to an executable command/script that exits non-zero on failure (`../../designer/references/gate-rules.md`) — prose-only deterministic gates = stop and ask for a design fix; "§8 judgment gate" labels are the only manual gates allowed
 
 ## If fields are missing
 

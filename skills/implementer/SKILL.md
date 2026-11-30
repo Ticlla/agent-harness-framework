@@ -5,7 +5,7 @@ description: Builds or resyncs an orchestrator skill from an existing HARNESS_DE
 
 # Harness implementer
 
-Turn **`harness-designs/<orchestrator>/HARNESS_DESIGN.md`** (§13 + §14) into a runnable **orchestrator skill** under `skills/<orchestrator>/`. Works as the second step after **`designer`**. Layout: `../designer/references/harness-design-layout.md`.
+Turn **`harness-designs/<orchestrator>/HARNESS_DESIGN.md`** (§13 + §14) into a runnable **orchestrator skill** under `<home>/<orchestrator>/` (§13 home; default `skills/`). Works as the second step after **`designer`**. Layout: `../designer/references/harness-design-layout.md`.
 
 ## Input contract (from designer)
 
@@ -27,7 +27,7 @@ Do **not** use for: writing `HARNESS_DESIGN.md` (`designer`), feedback-driven pi
 
 - `skills/skill-creator/` available
 - **Python 3.8+** installed and on PATH (stdlib only — no `pip` packages). The `skill-creator` scripts (`init_skill.py`, `package_skill.py`, `quick_validate.py`) are run via an interpreter that the agent must **detect before invoking**: try `python3 --version`, then `python --version`, then `py -3 --version`; use the first that reports `Python 3.`. If none works, **stop and tell the user to install Python 3 before proceeding** — do not run any scaffold/package step. Windows: `python3` is usually absent from PATH — use `python` or `py -3` (e.g. `py -3 skills/skill-creator/scripts/init_skill.py …`).
-- Design file readable at `HARNESS_DESIGN_PATH` (required for multi-harness repos). If unset, resolve from §13 orchestrator name: `harness-designs/<name>/HARNESS_DESIGN.md`. Do not use repo-root `HARNESS_DESIGN.md` (catalog pointer only).
+- Design file readable at `HARNESS_DESIGN_PATH` (required for multi-harness repos). If unset, resolve from §13 orchestrator name: `harness-designs/<name>/HARNESS_DESIGN.md`. Designs live only under `harness-designs/<name>/`.
 
 ## Workflow
 
@@ -58,7 +58,7 @@ Resolve the **orchestrator home** from §13 (`Orchestrator home`). Default `skil
 python3 skills/skill-creator/scripts/init_skill.py <orchestrator-name> --path <home>
 ```
 
-Remove init example files if present. Confirm the §6 delegates are available (installed in `~/.claude|.cursor/skills` or co-located) at `<home>`; if not, flag the gap in the handoff (do not copy delegate bodies).
+Remove init example files if present. Confirm each §6 delegate resolves at the path §6 records (`../designer/references/delegate-resolution.md`); if not, flag the gap in the handoff (do not copy delegate bodies).
 
 ### 4. Materialize §14 (Mermaid)
 
@@ -79,9 +79,11 @@ Remove init example files if present. Confirm the §6 delegates are available (i
 | `references/skill-delegation.md` | §6 + §13 delegate rules |
 | `references/HARNESS_DESIGN.md` | **Generated read-only copy of source design** (ships with skill; banner header, never hand-edited — see fail-closed rules) |
 | `assets/workflow.mermaid.md` | §14 (step 4) |
-| Other `assets/*` | §12/§13 templates |
+| `scripts/plan.py`, `scripts/revert_item.py`, `scripts/scope_lock.py` | Copied from this skill's `assets/scripts/` — PLAN.md state with resume + bounded attempts, per-item revert to `<base>`, scope lock (batch harnesses; `scope_lock.py` whenever §7 has a scope lock) |
+| Other `scripts/*` | One script per deterministic §7 gate that is not a one-line command (`../designer/references/gate-rules.md`) |
+| Other `assets/*` | §12/§13 templates; enforcement snippets declared in §4 (`../designer/references/runtime-enforcement.md`) |
 
-Do **not** copy delegate skill bodies. Use `references/orchestrator-file-checklist.md`.
+Start `SKILL.md` from `assets/orchestrator-SKILL.template.md` — keep its Preflight, State & resume, Per-item loop and Retry policy sections. Do **not** copy delegate skill bodies. Use `references/orchestrator-file-checklist.md`.
 
 Orchestrator YAML `description`: from §13 AGENTS.md index line.
 
@@ -94,7 +96,17 @@ python3 skills/skill-creator/scripts/package_skill.py <home>/<orchestrator-name>
 
 Always update `harness-designs/README.md` (the design lives in this repo regardless of home) — **create it from the Catalog template in `../designer/references/harness-design-layout.md` if missing**, and set this orchestrator's row Status to `built`. Update **this repo's** `AGENTS.md` skill index (§13 line) only when the orchestrator home **is** this repo; if home is an external repo, add the index line to **that repo's** `AGENTS.md` instead and note it in the handoff.
 
-### 7. Handoff
+### 7. Lint, install, handoff
+
+Run the orchestrator lint — it **must exit 0** (detected Python 3 interpreter):
+
+```bash
+python3 ../designer/scripts/harness_lint.py orchestrator <home>/<orchestrator-name> --design harness-designs/<orchestrator>/HARNESS_DESIGN.md
+```
+
+It checks required files and sections, name = folder, that `references/HARNESS_DESIGN.md` is the canonical design plus the generated banner, that the embedded batch flow matches §14, that every §6 delegate is in `skill-delegation.md`, that referenced `scripts/` exist, and that no placeholder or print-only gate is left.
+
+Make the orchestrator loadable by name before validation (`../designer/references/delegate-resolution.md` rule 4), e.g. `ln -s "$PWD/<home>/<orchestrator-name>" ~/.claude/skills/<orchestrator-name>`.
 
 Report:
 

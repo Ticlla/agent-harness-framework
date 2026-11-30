@@ -15,14 +15,15 @@ Default to a **plain git worktree**. Use a domain-specific worktree skill **only
   - **`--detach` is required.** Git refuses to check out a branch that another worktree already has checked out, and the operator's checkout is usually on `<base>` (`fatal: '<base>' is already used by worktree …`). A detached HEAD needs no branch, so the smoke-run shares no branch with the operator's checkout.
   - **Never** get around that error with `-f`/`--force`, or by switching the operator's checkout to another branch. Two worktrees on one branch means every commit in the smoke-run moves the operator's real branch, and their checkout then shows phantom staged changes.
   - Choose `<wt>` once and reuse that literal path in every later command and in the report — shell variables do not survive between agent tool calls.
-- **Design names a worktree skill** (e.g. `fusion-worktree` for a Nuxt target: deterministic dev-server port, recoverable slug, JSON handoff) → follow that skill's SKILL.md instead.
+- **Design names a worktree skill** (e.g. one that also assigns a deterministic dev-server port) → follow that skill's SKILL.md instead.
 
 ## Run
 
 1. **Record `<base>`** — right after creating the worktree, run `git -C <wt> rev-parse HEAD` and keep that SHA (also in the report). It is the `<base>` for the §7 scope-lock gate: diffing against it catches every change the smoke-run makes, committed or not.
-2. Operate **inside the worktree path** — every orchestrator action and every §7 gate runs there.
-3. Run the orchestrator on the single picked item only (not the full worklist).
-4. Honor the §7 authoring gotchas the designer recorded:
+2. **Bootstrap** — run the §2 `Worktree bootstrap` commands inside `<wt>` (a fresh worktree has none of the untracked deps/env files: `node_modules`, `.venv`, `.env`). A bootstrap failure is an environment failure, recorded as such — not a harness failure.
+3. Operate **inside the worktree path** — every orchestrator action and every §7 gate runs there. The orchestrator must be loadable by name (`../../designer/references/delegate-resolution.md` rule 4).
+4. Run the orchestrator on the picked item(s) only (not the full worklist).
+5. Honor the §7 authoring gotchas the designer recorded:
    - run from the location §7 specifies (repo root vs worktree),
    - set required env / baseURL (avoid connection-refused against a dead localhost),
    - use the real filter mechanism (flag vs env var; the wrapper may reject `--grep`),
@@ -40,6 +41,15 @@ git -C <target> worktree remove <wt> --force
 git -C <target> worktree prune
 ```
 
-For `fusion-worktree`, follow its own teardown. Confirm the target repo working tree is clean afterward and record the worktree path (now removed) in the report.
+**Branches the run created.** Many orchestrators create a branch per item; in the target repo those branches outlive the worktree. Snapshot before creating the worktree and compare after teardown:
+
+```bash
+git -C <target> for-each-ref --format='%(refname:short)' refs/heads > <wt>.refs-before   # before worktree add
+git -C <target> for-each-ref --format='%(refname:short)' refs/heads | grep -vxF -f <wt>.refs-before   # after teardown: new branches
+```
+
+List any new branch in the report; delete them (`git -C <target> branch -D <name>`) only with the operator's OK, then remove `<wt>.refs-before` (the preflight sweep's `/tmp/hv-<orchestrator>-*` glob also catches it).
+
+For a design-named worktree skill, follow its own teardown. Confirm the target repo working tree is clean afterward and record the worktree path (now removed) in the report.
 
 If a run is interrupted before this teardown runs, the worktree leaks under `/tmp/hv-<orchestrator>-*`. Teardown here is the primary cleanup; the next validation's preflight sweep (`preflight-checklist.md` check 0) is the backstop that clears orphans scoped to the orchestrator.
