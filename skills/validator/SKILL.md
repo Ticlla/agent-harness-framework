@@ -67,7 +67,7 @@ Per `references/pick-worklist-item.md`: from the deterministic §3 selector, pic
 
 ### 4. Smoke-run in an isolated worktree
 
-Per `references/smoke-run-worktree.md`: create a throwaway worktree of the §2 target repo using the isolation mechanism the design specifies (a plain `git worktree add` by default; a domain worktree skill only if §2/§13 names one). Run the orchestrator on the picked item(s) **inside the worktree** (one pass across both for the two-item batch smoke). **Never push, never open a PR, never commit to a shared branch.**
+Per `references/smoke-run-worktree.md`: create a throwaway worktree of the §2 target repo using the isolation mechanism the design specifies (a plain `git worktree add --detach` by default — never `-f`/`--force`; a domain worktree skill only if §2/§13 names one). Run the orchestrator on the picked item(s) **inside the worktree** (one pass across both for the two-item batch smoke). **Never push, never open a PR, never commit to a shared branch.**
 
 ### 5. Execute §7 gates
 

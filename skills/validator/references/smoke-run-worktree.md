@@ -6,11 +6,15 @@ Run the orchestrator on the one picked item in a **throwaway** worktree of the �
 
 Default to a **plain git worktree**. Use a domain-specific worktree skill **only when the design's §2/§13 names one** — the validator is a meta skill and must not assume any particular stack.
 
-- **Otherwise (default)** → plain git worktree:
+- **Otherwise (default)** → plain git worktree on a **detached HEAD**:
   ```bash
-  # <target> = §2 target repo path; <base> = §2 branch
-  git -C <target> worktree add /tmp/hv-<orchestrator>-<short> <base>
+  # <target> = §2 target repo path; <base> = §2 branch, or any commit-ish (origin/main, a SHA)
+  # <wt> = /tmp/hv-<orchestrator>-<timestamp>, e.g. /tmp/hv-my-harness-20261129213000
+  git -C <target> worktree add --detach <wt> <base>
   ```
+  - **`--detach` is required.** Git refuses to check out a branch that another worktree already has checked out, and the operator's checkout is usually on `<base>` (`fatal: '<base>' is already used by worktree …`). A detached HEAD needs no branch, so the smoke-run shares no branch with the operator's checkout.
+  - **Never** get around that error with `-f`/`--force`, or by switching the operator's checkout to another branch. Two worktrees on one branch means every commit in the smoke-run moves the operator's real branch, and their checkout then shows phantom staged changes.
+  - Choose `<wt>` once and reuse that literal path in every later command and in the report — shell variables do not survive between agent tool calls.
 - **Design names a worktree skill** (e.g. `fusion-worktree` for a Nuxt target: deterministic dev-server port, recoverable slug, JSON handoff) → follow that skill's SKILL.md instead.
 
 ## Run
@@ -26,12 +30,12 @@ Default to a **plain git worktree**. Use a domain-specific worktree skill **only
 ## Hard limits
 
 - **Never** `git push`, open a PR, or commit to a shared branch.
-- A local throwaway commit inside the worktree is fine if a gate needs it; it dies with the worktree.
+- A local throwaway commit inside the worktree is fine if a gate needs it: on the detached HEAD it moves no branch, and it becomes unreachable once the worktree is removed.
 
 ## Teardown (always)
 
 ```bash
-git -C <target> worktree remove /tmp/hv-<orchestrator>-<short> --force
+git -C <target> worktree remove <wt> --force
 git -C <target> worktree prune
 ```
 
