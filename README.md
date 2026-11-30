@@ -140,6 +140,12 @@ outside the skills dir so it is not loaded as a duplicate. `-y` never implies `-
 
 `-Link` creates symlinks; on Windows that may require **Administrator** rights or **Developer Mode** enabled. The script falls back to a copy if it cannot create the symlink.
 
+Works in Windows PowerShell 5.1 (built into Windows 10/11) and PowerShell 7+. If Windows says *running scripts is disabled on this system* (the default ExecutionPolicy), run it without changing any policy:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 install
+```
+
 <details><summary>Manual install (no script)</summary>
 
 ```bash

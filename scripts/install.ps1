@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  install.ps1 — install / uninstall / inspect Agent Harness Framework skills (Windows / PowerShell).
+  install.ps1 - install / uninstall / inspect Agent Harness Framework skills (Windows / PowerShell).
 
 .DESCRIPTION
   Default action: copy the framework skills into $env:USERPROFILE\.claude\skills (self-contained;
@@ -8,6 +8,10 @@
   five meta-skills plus `prompt-engineering` (a vendored advisory skill).
 
   PowerShell mirror of scripts/install.sh. Run on Windows PowerShell 5.1+ or PowerShell 7+.
+  Keep this file pure ASCII: 5.1 reads BOM-less files as ANSI, and UTF-8 bytes of
+  characters like a check mark or an em dash decode to quote characters that break parsing.
+  If scripts are disabled (default ExecutionPolicy), run:
+    powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 install
 
   Existing skills: install replaces only the copies/links it created itself (the update path).
   A same-named skill from anywhere else is never deleted: it is skipped (exit code 1) unless
@@ -71,10 +75,10 @@ $DefaultSkills = 'designer,implementer,validator,enhancer,skill-creator,prompt-e
 
 # --- helpers ----------------------------------------------------------------
 
-function Write-Info($m) { Write-Host "• $m" }
-function Write-Ok($m)   { Write-Host "✓ $m" -ForegroundColor Green }
+function Write-Info($m) { Write-Host "* $m" }
+function Write-Ok($m)   { Write-Host "+ $m" -ForegroundColor Green }
 function Write-Warn($m) { Write-Host "! $m" -ForegroundColor Yellow }
-function Write-Err($m)  { Write-Host "✗ $m" -ForegroundColor Red }
+function Write-Err($m)  { Write-Host "x $m" -ForegroundColor Red }
 
 function Resolve-TargetPath($t) {
   switch ($t) {
@@ -91,7 +95,8 @@ function Get-SkillClass($target, $skill) {
   if (Test-Path $p) {
     $item = Get-Item $p -Force
     if ($item.LinkType -eq 'SymbolicLink') {
-      $real = (Resolve-Path $item.Target -ErrorAction SilentlyContinue).Path
+      # .Target is a string[] on Windows PowerShell 5.1; take the first entry.
+      $real = (Resolve-Path @($item.Target)[0] -ErrorAction SilentlyContinue).Path
       if ($real -and ($real -eq $Repo -or $real.StartsWith("$Repo$([IO.Path]::DirectorySeparatorChar)"))) {
         return 'link'
       }
@@ -119,8 +124,9 @@ function Invoke-Install {
   $method = if ($Link) { 'link' } else { 'copy' }
   Write-Info "Installing into: $target  (method: $method)"
 
-  # Python check — informational. skill-creator scripts (init/package/quick_validate) need Python 3.
-  $py = (Get-Command python -ErrorAction SilentlyContinue) ?? (Get-Command python3 -ErrorAction SilentlyContinue) ?? (Get-Command py -ErrorAction SilentlyContinue)
+  # Python check (informational). skill-creator scripts (init/package/quick_validate) need Python 3.
+  # Get-Command with several names instead of '??' (PowerShell 7+ only; this script must parse on 5.1).
+  $py = Get-Command python, python3, py -ErrorAction SilentlyContinue | Select-Object -First 1
   if (-not $py) {
     Write-Warn "No Python 3 found on PATH: skill-creator init/package/validate scripts will fail until Python 3 is installed."
   }
@@ -210,7 +216,7 @@ function Invoke-Uninstall {
     $kind = Get-SkillClass $target $skill
     switch ($kind) {
       'missing' { Write-Host "  - $skill (not present)" -ForegroundColor DarkGray }
-      'foreign' { Write-Warn "$skill exists at target but is not managed by this installer — leaving it untouched." }
+      'foreign' { Write-Warn "$skill exists at target but is not managed by this installer - leaving it untouched." }
       default   { $toRemove += $skill; Write-Host "  ? $skill ($kind)" -ForegroundColor Yellow }
     }
   }
@@ -223,7 +229,10 @@ function Invoke-Uninstall {
     Write-Info "Aborted (nothing changed)."; return
   }
   foreach ($skill in $toRemove) {
-    Remove-Item (Join-Path $target $skill) -Recurse -Force
+    $p = Join-Path $target $skill
+    # Links: delete the link only (Remove-Item -Recurse can empty the target on 5.1).
+    if ((Get-SkillClass $target $skill) -eq 'link') { (Get-Item -LiteralPath $p -Force).Delete() }
+    else { Remove-Item -LiteralPath $p -Recurse -Force }
     Write-Ok "removed $skill"
   }
   Write-Host ''
