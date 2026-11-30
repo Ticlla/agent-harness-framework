@@ -29,7 +29,7 @@ This repo is the **home for harness framework meta-skills** and the **canonical 
 - **Worked example:** `examples/` + `harness-designs/unittest-alias-harness/`; `tests/test_example_e2e.py` replays it.
 - **Validate skills:** `python3 skills/skill-creator/scripts/quick_validate.py skills/<name>` (Python 3 required — stdlib only; Windows: use `python` or `py -3`, since `python3` is rarely on PATH)
 - **Lint designs:** `python3 skills/designer/scripts/harness_lint.py design harness-designs/<orch>/HARNESS_DESIGN.md` (exit 0 required before handoff)
-- **Tests:** `python3 -m unittest discover -s tests -v` (lint, contracts, example e2e) and `bash tests/test_install.sh`; CI (`.github/workflows/ci.yml`) also runs shellcheck and `tests/test_install.ps1` on Windows PowerShell 5.1 + 7
+- **Tests:** `python3 -m unittest discover -s tests -v` (lint, contracts, example e2e) and `bash tests/test_install.sh`; CI (`.github/workflows/ci.yml`) also runs shellcheck, `scripts/check_mermaid.py` (renders every mermaid diagram) and `tests/test_install.ps1` on Windows PowerShell 5.1 + 7
 
 ## Do not commit unless asked
 

@@ -62,6 +62,19 @@ jobs:
             echo "non-ASCII characters found above"; exit 1
           fi
 
+  diagrams:
+    name: Mermaid diagrams render
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install mermaid-cli
+        run: npm install -g @mermaid-js/mermaid-cli@11
+      - name: Render every mermaid block and .mmd file
+        run: python3 scripts/check_mermaid.py
+
   windows:
     name: install.ps1 (Windows PowerShell 5.1 + PowerShell 7)
     runs-on: windows-latest

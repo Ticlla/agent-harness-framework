@@ -29,11 +29,12 @@ designer → implementer → validator → (enhancer on failure)
 
    Every meta-skill (`designer`, `implementer`, `validator`, `enhancer`) must pass before a PR is merged.
 
-   Then run the tests — CI runs the same commands (plus shellcheck and the Windows installer tests) on every push and PR:
+   Then run the tests — CI runs the same commands (plus shellcheck and the Windows installer tests; the diagram render needs Node.js) on every push and PR:
 
    ```bash
-   python3 -m unittest discover -s tests -v   # harness_lint
+   python3 -m unittest discover -s tests -v   # lint, contract drift, worked-example e2e
    bash tests/test_install.sh                 # install.sh
+   python3 scripts/check_mermaid.py           # diagrams render (needs Node.js)
    ```
 4. **Commit.** Keep commits focused; write a clear message that explains *why*.
 5. **Open a Pull Request** against `main` and fill in the PR template.
@@ -41,7 +42,7 @@ designer → implementer → validator → (enhancer on failure)
 ## Canonical-design rule
 
 - The single source of truth for a harness is `harness-designs/<orchestrator>/HARNESS_DESIGN.md`.
-- Generated copies under `skills/<orchestrator>/references/` are **read-only** — never edit them by hand; regenerate via `implementer`.
+- Generated copies under `<home>/<orchestrator>/references/` are **read-only** — never edit them by hand; regenerate via `implementer`.
 - Meta-skill changes go in `skills/{designer,implementer,validator,enhancer}/`.
 
 ## Security & secrets

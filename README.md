@@ -111,9 +111,10 @@ python3 skills/designer/scripts/harness_lint.py orchestrator <home>/<orch> --des
 python3 skills/designer/scripts/harness_lint.py report harness-designs/<orch>/VALIDATION_REPORT.md --design harness-designs/<orch>/HARNESS_DESIGN.md
 python3 -m unittest discover -s tests -v   # lint, contract drift, worked-example end to end
 bash tests/test_install.sh                 # install.sh scenarios (temp dirs only)
+python3 scripts/check_mermaid.py           # every mermaid diagram renders (needs Node.js)
 ```
 
-`harness_lint.py` machine-checks the deterministic parts of a design (sections, §13 fields, name = folder, §14 diagrams vs §6 delegates, resolved delegate paths, placeholders, print-only gates); `designer` runs it before handoff, `implementer` on the built orchestrator, `validator` in preflight and on its report (a `validated` report goes stale automatically when the design's content hash changes). [CI](.github/workflows/ci.yml) runs all of the above on Python 3.8 and 3.12, plus shellcheck and the `install.ps1` scenarios (`tests/test_install.ps1`) under Windows PowerShell 5.1 and PowerShell 7.
+`harness_lint.py` machine-checks the deterministic parts of a design (sections, §13 fields, name = folder, §14 diagrams vs §6 delegates, resolved delegate paths, placeholders, print-only gates); `designer` runs it before handoff, `implementer` on the built orchestrator, `validator` in preflight and on its report (a `validated` report goes stale automatically when the design's content hash changes). [CI](.github/workflows/ci.yml) runs all of the above on Python 3.8 and 3.12, plus shellcheck, a render of every mermaid diagram, and the `install.ps1` scenarios (`tests/test_install.ps1`) under Windows PowerShell 5.1 and PowerShell 7.
 
 ## Installing skills locally
 
