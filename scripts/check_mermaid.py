@@ -27,8 +27,14 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 BLOCK = re.compile(r"^[ \t]*```mermaid[ \t]*\n(.*?)^[ \t]*```[ \t]*$", re.M | re.S)
-PLACEHOLDER = re.compile(r"\{([A-Za-z][A-Za-z0-9_-]*)\}")
+# Match only framework template placeholders (same convention as harness_lint.py),
+# never Mermaid decision diamonds like `Check{Valid}` or hexagons `H{{Ready}}`.
+PLACEHOLDER = re.compile(r"\{([A-Z][A-Z0-9_]{2,}|proposed-skill-name|orchestrator)\}")
 NOT_A_DIAGRAM = re.compile(r"^(\{[^{}\n]+\}|\.\.\.)$")
+
+
+def sanitize_source(source):
+    return PLACEHOLDER.sub(r"\1", source)
 
 
 def tracked(*patterns):
@@ -50,16 +56,17 @@ def diagrams():
 
 
 def mermaid_cli():
-    if shutil.which("mmdc"):
-        return ["mmdc"]
-    if shutil.which("npx"):
-        return ["npx", "-y", "@mermaid-js/mermaid-cli@11"]
+    # Return the resolved executable path so Windows invokes mmdc.cmd / npx.cmd without shell=True.
+    mmdc = shutil.which("mmdc")
+    if mmdc:
+        return [mmdc]
+    npx = shutil.which("npx")
+    if npx:
+        return [npx, "-y", "@mermaid-js/mermaid-cli@11"]
     return None
 
 
 def main():
-    # UTF-8 I/O everywhere: on Windows a piped stdin/stdout defaults to the ANSI code page, so
-    # non-ASCII text (§, —, file names) would reach UTF-8 readers (agents, tests) as invalid bytes.
     for stream in (sys.stdin, sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
@@ -79,9 +86,10 @@ def main():
                 print("  SKIP  %s (placeholder, not a diagram)" % label)
                 continue
             src = tmp / ("d%03d.mmd" % n)
-            src.write_text(PLACEHOLDER.sub(r"\1", source), encoding="utf-8")
+            src.write_text(sanitize_source(source), encoding="utf-8")
             proc = subprocess.run(cli + ["-q", "-i", str(src), "-o", str(src.with_suffix(".svg")),
-                                         "-p", str(config)], capture_output=True, text=True)
+                                         "-p", str(config)], capture_output=True, text=True,
+                                  encoding="utf-8", errors="replace")
             if proc.returncode == 0:
                 ok += 1
                 print("  OK    %s" % label)

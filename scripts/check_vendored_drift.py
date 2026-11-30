@@ -58,7 +58,7 @@ def local_files():
 
 
 def run_git(args, **kw):
-    return subprocess.run(["git", *args], capture_output=True, text=True, **kw)
+    return subprocess.run(["git", *args], capture_output=True, text=True, encoding="utf-8", errors="replace", **kw)
 
 
 def fetch_upstream_head():
@@ -89,6 +89,9 @@ def fetch_upstream_head():
 
 
 def main():
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
     if shutil.which("git") is None:
         say("! git not found — install git, or skip (this probe is optional).")
         return 0

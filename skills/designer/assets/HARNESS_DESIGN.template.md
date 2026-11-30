@@ -78,7 +78,7 @@ Observable behaviors the harness must produce. For batch harnesses state:
 
 | Skill | Role in this harness | Location | When to load | Input contract |
 |-------|----------------------|----------|--------------|----------------|
-| | | | | <!-- If the delegate transforms its input: what the orchestrator passes vs what the delegate emits (e.g. a notify skill that prepends its own @mention — the orchestrator must not add one too). Blank only when pass-through. --> |
+| | | | | <!-- If the delegate transforms its input: what the orchestrator passes vs what the delegate emits (e.g. a notify skill that prepends its own @mention — the orchestrator must not add one too). Note whether re-running on an already-converted item is idempotent (required if a session crashes between commit and `plan.py set done`). Blank only when pass-through. --> |
 
 ### Avoid
 
