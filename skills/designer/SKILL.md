@@ -123,7 +123,13 @@ Add or update the row in `harness-designs/README.md` for this orchestrator. The 
 
 ### 9. Handoff to implementer
 
-Run checklist in `references/design-implementer-handoff.md`.
+Run the design lint — it **must exit 0** (fix every `ERROR`; `WARN` is advisory). Use the detected Python 3 interpreter (`python3` | `python` | `py -3`); the script ships inside this skill, so the path works from a clone and from an install:
+
+```bash
+python3 <this skill's dir>/scripts/harness_lint.py design harness-designs/<orchestrator>/HARNESS_DESIGN.md
+```
+
+It machine-checks the deterministic handoff items: sections §1–§14, §13 fields and mode, kebab-case name = folder, §14 mermaid blocks, every §6 delegate in both §14 diagrams, install-dir delegate paths, leftover placeholders, and print-only §7 gates. Then run the checklist in `references/design-implementer-handoff.md` for the judgment items the lint cannot check.
 
 Tell the user:
 
@@ -164,3 +170,4 @@ Do **not** run `init_skill.py` or `package_skill.py`.
 | `../prompt-engineering/` | Vendored advisory skill — model-specific guides + 8-dimension prompt audit for the §13 orchestrator prompt (load on demand) |
 | `assets/HARNESS_DESIGN.template.md` | Design skeleton |
 | `assets/workflow.mermaid.template.md` | §14 starter |
+| `scripts/harness_lint.py` | Machine-checks the design before handoff — must exit 0 (step 9) |

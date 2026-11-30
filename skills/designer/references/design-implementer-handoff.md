@@ -16,6 +16,8 @@
 
 Designer confirms:
 
+- [ ] `scripts/harness_lint.py design <path>` (in the designer skill) **exits 0** — it machine-checks the deterministic items below (sections, §13 fields and mode, kebab-case name = folder, §14 mermaid blocks, §6 delegates in both §14 diagrams, install-dir delegate paths, no leftover placeholders, no print-only gates); the remaining items need judgment
+
 - [ ] §13 `Implementation mode` is set
 - [ ] §13 orchestrator name is kebab-case and matches folder under `harness-designs/`
 - [ ] §13 `Orchestrator home` is set (this repo `skills/` or an external repo/dir); §6 records each delegate's location and they are available (installed or co-located) at that home

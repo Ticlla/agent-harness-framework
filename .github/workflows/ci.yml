@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  posix:
+    name: Skills, lint, installer (Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04   # oldest Python the README promises
+            python: "3.8"
+          - os: ubuntu-latest
+            python: "3.12"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: quick_validate every skill
+        run: |
+          for s in skills/*/; do
+            printf '%s: ' "$s"
+            python skills/skill-creator/scripts/quick_validate.py "$s"
+          done
+
+      - name: harness_lint tests (fixtures + template)
+        run: python -m unittest discover -s tests -v
+
+      - name: harness_lint every catalog design
+        run: |
+          shopt -s nullglob
+          designs=(harness-designs/*/HARNESS_DESIGN.md)
+          if [ ${#designs[@]} -eq 0 ]; then echo "no designs in the catalog yet"; exit 0; fi
+          python skills/designer/scripts/harness_lint.py design "${designs[@]}"
+
+      - name: Python scripts compile
+        run: python -m py_compile scripts/*.py skills/*/scripts/*.py
+
+      - name: install.sh scenario tests
+        run: bash tests/test_install.sh
+
+      - name: shellcheck
+        run: shellcheck scripts/install.sh tests/test_install.sh
+
+      - name: PowerShell files stay pure ASCII (Windows PowerShell 5.1 reads them as ANSI)
+        run: |
+          if grep -nP '[^\x00-\x7F]' scripts/install.ps1 tests/test_install.ps1; then
+            echo "non-ASCII characters found above"; exit 1
+          fi
+
+  windows:
+    name: install.ps1 (Windows PowerShell 5.1 + PowerShell 7)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Scenario tests under Windows PowerShell 5.1
+        shell: powershell
+        run: ./tests/test_install.ps1 -Shell powershell
+
+      - name: Scenario tests under PowerShell 7
+        shell: pwsh
+        run: ./tests/test_install.ps1 -Shell pwsh
+
+      - name: PSScriptAnalyzer (5.1-compatible syntax + errors)
+        shell: pwsh
+        run: |
+          Install-Module PSScriptAnalyzer -Force -Scope CurrentUser
+          $files = 'scripts/install.ps1', 'tests/test_install.ps1'
+          $compat = @{ Rules = @{ PSUseCompatibleSyntax = @{ Enable = $true; TargetVersions = @('5.1', '7.0') } } }
+          $found = foreach ($f in $files) {
+            Invoke-ScriptAnalyzer -Path $f -Settings $compat -IncludeRule PSUseCompatibleSyntax
+            Invoke-ScriptAnalyzer -Path $f -Severity Error
+          }
+          $found | Format-Table -AutoSize
+          if ($found) { exit 1 }

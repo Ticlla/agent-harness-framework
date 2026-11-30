@@ -93,14 +93,16 @@ Orchestrator **runtime skills** may be authored here or in another repo — §13
 |----------|---------|
 | `HARNESS_DESIGN_PATH` | Override path to `HARNESS_DESIGN.md` for implementer/validator/enhancer |
 
-## Validate meta-skills
+## Validate & test
 
 ```bash
-python3 skills/skill-creator/scripts/quick_validate.py skills/designer
-python3 skills/skill-creator/scripts/quick_validate.py skills/implementer
-python3 skills/skill-creator/scripts/quick_validate.py skills/validator
-python3 skills/skill-creator/scripts/quick_validate.py skills/enhancer
+python3 skills/skill-creator/scripts/quick_validate.py skills/designer   # each skill you touched
+python3 skills/designer/scripts/harness_lint.py design harness-designs/<orch>/HARNESS_DESIGN.md
+python3 -m unittest discover -s tests -v   # harness_lint against fixtures + the raw template
+bash tests/test_install.sh                 # install.sh scenarios (temp dirs only)
 ```
+
+`harness_lint.py` machine-checks the deterministic parts of a design (sections, §13 fields, name = folder, §14 diagrams vs §6 delegates, install-dir paths, placeholders, print-only gates); `designer` runs it before handoff and `validator` in preflight. [CI](.github/workflows/ci.yml) runs all of the above on Python 3.8 and 3.12, plus shellcheck and the `install.ps1` scenarios (`tests/test_install.ps1`) under Windows PowerShell 5.1 and PowerShell 7.
 
 ## Installing skills locally
 

@@ -1,0 +1,114 @@
+<#
+.SYNOPSIS
+  Scenario tests for scripts/install.ps1 (mirror of tests/test_install.sh).
+
+.DESCRIPTION
+  Runs install.ps1 as a child process under the given PowerShell (powershell = Windows
+  PowerShell 5.1, pwsh = PowerShell 7) against a temp target, with USERPROFILE redirected
+  so backups never touch the real profile. Exit 0 = all scenarios pass.
+  Keep this file pure ASCII and 5.1-compatible, like install.ps1.
+
+.EXAMPLE
+  ./tests/test_install.ps1 -Shell powershell
+  ./tests/test_install.ps1 -Shell pwsh
+#>
+param(
+  [ValidateSet('powershell', 'pwsh')]
+  [string]$Shell = 'powershell'
+)
+
+$ErrorActionPreference = 'Stop'
+$Repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$Installer = Join-Path $Repo 'scripts\install.ps1'
+$W = Join-Path ([IO.Path]::GetTempPath()) ("ahf-test-" + [guid]::NewGuid().ToString('N'))
+$T = Join-Path $W 'skills'
+$FakeProfile = Join-Path $W 'profile'
+New-Item -ItemType Directory -Path $T, $FakeProfile -Force | Out-Null
+$RealProfile = $env:USERPROFILE
+$env:USERPROFILE = $FakeProfile
+
+$script:pass = 0
+$script:fail = 0
+function Check($name, [bool]$cond) {
+  if ($cond) { Write-Host "  PASS  $name"; $script:pass++ }
+  else { Write-Host "  FAIL  $name" -ForegroundColor Red; $script:fail++ }
+}
+function Run-Installer {
+  $script:out = (& $Shell -NoProfile -ExecutionPolicy Bypass -File $Installer @args 2>&1 | Out-String)
+  $script:rc = $LASTEXITCODE
+}
+function Skill($name) { Join-Path $T $name }
+
+try {
+  Write-Host "== $Shell $(& $Shell -NoProfile -Command '$PSVersionTable.PSVersion.ToString()')"
+
+  Write-Host '== fresh install'
+  Run-Installer install -Target $T
+  Check 'exit 0' ($rc -eq 0)
+  Check '6 installed' ($out -match 'Done\. 6 skill\(s\) installed')
+  Check 'sentinel present' (Test-Path (Join-Path (Skill 'designer') '.ahf-installed'))
+
+  Write-Host '== reinstall over our copies'
+  Run-Installer install -Target $T
+  Check 'exit 0' ($rc -eq 0)
+  Check 'no nesting' (-not (Test-Path (Join-Path (Skill 'designer') 'designer')))
+
+  Write-Host '== foreign real dir (default: skip)'
+  Remove-Item (Skill 'skill-creator') -Recurse -Force
+  New-Item -ItemType Directory -Path (Skill 'skill-creator') | Out-Null
+  Set-Content -Path (Join-Path (Skill 'skill-creator') 'SKILL.md') -Value 'MY OWN'
+  Run-Installer install -Target $T
+  Check 'exit 1' ($rc -eq 1)
+  Check 'foreign content intact' ((Get-Content (Join-Path (Skill 'skill-creator') 'SKILL.md')) -eq 'MY OWN')
+  Check 'summary names it' ($out -match 'NOT installed.*skill-creator')
+  Check 'others installed' ($out -match 'Done\. 5 skill\(s\) installed')
+
+  Write-Host '== foreign + -Yes (must still skip)'
+  Run-Installer install -Target $T -Yes
+  Check 'exit 1' ($rc -eq 1)
+
+  Write-Host '== foreign + -Force (backup, then replace)'
+  Run-Installer install -Target $T -Force
+  $bk = Get-ChildItem (Join-Path $FakeProfile '.ahf-backups') -Directory -ErrorAction SilentlyContinue |
+        ForEach-Object { Join-Path $_.FullName 'skill-creator' } | Select-Object -First 1
+  Check 'exit 0' ($rc -eq 0)
+  Check 'backup has original' ($bk -and ((Get-Content (Join-Path $bk 'SKILL.md')) -eq 'MY OWN'))
+  Check 'ours installed' (Test-Path (Join-Path (Skill 'skill-creator') '.ahf-installed'))
+
+  Write-Host '== copy -> link -> copy (repo must survive)'
+  Run-Installer install -Target $T -Link
+  Check 'link exit 0' ($rc -eq 0)
+  Check 'is symlink' ((Get-Item (Skill 'designer') -Force).LinkType -eq 'SymbolicLink')
+  Run-Installer install -Target $T
+  Check 'copy exit 0' ($rc -eq 0)
+  Check 'link replaced by dir' (-not (Get-Item (Skill 'designer') -Force).LinkType)
+  Check 'repo skill intact' (Test-Path (Join-Path $Repo 'skills\designer\references'))
+
+  Write-Host '== uninstall of a link deletes only the link'
+  Run-Installer install -Target $T -Link -Skills designer
+  Run-Installer uninstall -Target $T -Skills designer -Yes
+  Check 'link gone' (-not (Test-Path (Skill 'designer')))
+  Check 'repo skill intact' (Test-Path (Join-Path $Repo 'skills\designer\SKILL.md'))
+
+  Write-Host '== uninstall leaves foreign alone'
+  Run-Installer install -Target $T
+  Remove-Item (Skill 'enhancer') -Recurse -Force
+  New-Item -ItemType Directory -Path (Skill 'enhancer') | Out-Null
+  Set-Content -Path (Join-Path (Skill 'enhancer') 'SKILL.md') -Value 'MINE'
+  Run-Installer uninstall -Target $T -Yes
+  Check 'foreign enhancer kept' ((Get-Content (Join-Path (Skill 'enhancer') 'SKILL.md')) -eq 'MINE')
+  Check 'ours removed' (-not (Test-Path (Skill 'designer')))
+
+  Write-Host '== status'
+  Run-Installer status -Target $T
+  Check 'status exit 0' ($rc -eq 0)
+  Check 'foreign flagged' ($out -match 'enhancer\s+present but not managed')
+}
+finally {
+  $env:USERPROFILE = $RealProfile
+  Remove-Item $W -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+Write-Host ''
+Write-Host "RESULT: $script:pass passed, $script:fail failed"
+if ($script:fail -ne 0) { exit 1 }

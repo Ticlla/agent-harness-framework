@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# Scenario tests for scripts/install.sh (POSIX side; tests/test_install.ps1 covers install.ps1).
+# Usage: bash tests/test_install.sh        Exit 0 = all scenarios pass.
+# Every install targets a temp dir and HOME is redirected, so nothing touches your real setup.
+set -uo pipefail
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+W="$(mktemp -d)"; trap 'chmod -R u+w "$W" 2>/dev/null; rm -rf "$W"' EXIT
+mkdir -p "$W/home" "$W/ext"
+export HOME="$W/home"            # backups land here, never in the real home
+I="$REPO/scripts/install.sh"; T="$W/skills"
+strip() { sed 's/\x1b\[[0-9;]*m//g'; }
+pass=0; fail=0
+check() { if eval "$2"; then echo "  PASS  $1"; pass=$((pass+1)); else echo "  FAIL  $1"; fail=$((fail+1)); fi; }
+# shellcheck disable=SC2034  # out/rc are read inside the eval strings passed to check()
+run() { out="$(bash "$I" "$@" 2>&1 | strip)"; rc=${PIPESTATUS[0]}; }
+
+echo "== syntax"; check "bash -n" "bash -n '$I'"
+
+echo "== help"; run --help
+check "help shows --force"            "grep -q -- '--force' <<<\"\$out\""
+check "help shows last example"       "grep -q 'show what is installed where' <<<\"\$out\""
+check "help shows Existing skills"    "grep -q 'never deleted' <<<\"\$out\""
+check "help has no code lines"        "! grep -q 'set -euo' <<<\"\$out\""
+
+echo "== fresh install"; run install --target "$T"
+check "exit 0" "[ $rc -eq 0 ]"; check "6 installed" "grep -q 'Done. 6 skill(s) installed' <<<\"\$out\""
+check "sentinel present" "[ -e '$T/designer/.ahf-installed' ]"
+
+echo "== reinstall over our copies"; run install --target "$T"
+check "exit 0" "[ $rc -eq 0 ]"; check "no skip warning" "! grep -q skipped <<<\"\$out\""
+check "no nesting" "[ ! -e '$T/designer/designer' ]"
+
+echo "== foreign real dir (default: skip)"
+rm -rf "$T/skill-creator"; mkdir -p "$T/skill-creator"; echo "MY OWN" > "$T/skill-creator/SKILL.md"
+run install --target "$T"
+check "exit 1" "[ $rc -eq 1 ]"
+check "foreign content intact" "grep -q 'MY OWN' '$T/skill-creator/SKILL.md'"
+check "summary names it" "grep -q 'NOT installed.*skill-creator' <<<\"\$out\""
+check "rerun hint has --force" "grep -q -- '--skills skill-creator --force' <<<\"\$out\""
+check "others installed" "grep -q 'Done. 5 skill(s) installed' <<<\"\$out\""
+check "no backup dir yet" "[ ! -d '$HOME/.ahf-backups' ]"
+
+echo "== foreign + -y (must still skip)"; run install --target "$T" -y
+check "exit 1" "[ $rc -eq 1 ]"; check "still intact" "grep -q 'MY OWN' '$T/skill-creator/SKILL.md'"
+
+echo "== foreign + --force (backup, then replace)"; run install --target "$T" --force
+bk="$(find "$HOME/.ahf-backups" -mindepth 2 -maxdepth 2 -name skill-creator 2>/dev/null | head -1)"
+check "exit 0" "[ $rc -eq 0 ]"
+check "backup has original" "[ -n '$bk' ] && grep -q 'MY OWN' '$bk/SKILL.md'"
+check "backup outside skills dir" "case '$bk' in '$T'/*) false ;; *) true ;; esac"
+check "ours installed" "[ -e '$T/skill-creator/.ahf-installed' ] && grep -q 'name: skill-creator' '$T/skill-creator/SKILL.md'"
+check "summary mentions backup" "grep -q 'backed up to' <<<\"\$out\""
+
+echo "== copy -> link -> copy (repo must survive)"
+run install --target "$T" --link
+check "link exit 0" "[ $rc -eq 0 ]"; check "is symlink" "[ -L '$T/designer' ]"
+run install --target "$T"
+check "copy exit 0" "[ $rc -eq 0 ]"; check "link replaced by dir" "[ ! -L '$T/designer' ] && [ -d '$T/designer' ]"
+check "repo skill intact" "[ -f '$REPO/skills/designer/SKILL.md' ] && [ -d '$REPO/skills/designer/references' ]"
+
+echo "== foreign symlink to external dir"
+mkdir -p "$W/ext/validator"; echo "EXT" > "$W/ext/validator/SKILL.md"
+rm -rf "$T/validator"; ln -s "$W/ext/validator" "$T/validator"
+run install --target "$T" --skills validator
+check "skip exit 1" "[ $rc -eq 1 ]"; check "link untouched" "[ -L '$T/validator' ]"
+run install --target "$T" --skills validator --force
+check "force exit 0" "[ $rc -eq 0 ]"; check "external dir intact" "grep -q EXT '$W/ext/validator/SKILL.md'"
+check "ours installed" "[ -e '$T/validator/.ahf-installed' ]"
+
+echo "== uninstall leaves foreign alone"
+mkdir -p "$T/mine-enhancer-test"; rm -rf "$T/enhancer"; mkdir -p "$T/enhancer"; echo MINE > "$T/enhancer/SKILL.md"
+run uninstall --target "$T" -y
+check "foreign enhancer kept" "grep -q MINE '$T/enhancer/SKILL.md'"; check "ours removed" "[ ! -e '$T/designer' ]"
+
+echo "== cannot clear -> abort, no nesting"
+if [ "$(id -u)" = 0 ]; then echo "  SKIP  (root can delete read-only dirs)"; else
+run install --target "$T" --skills designer
+mkdir -p "$T/designer/locked"; touch "$T/designer/locked/f"; chmod 555 "$T/designer/locked"
+run install --target "$T" --skills designer
+check "exit 1" "[ $rc -eq 1 ]"; check "clear error" "grep -q 'could not clear' <<<\"\$out\""
+check "no nested copy" "[ ! -e '$T/designer/designer' ]"
+chmod 755 "$T/designer/locked"
+fi
+
+echo "== status"; run status --target "$T"
+check "status exit 0" "[ $rc -eq 0 ]"; check "foreign flagged" "grep -q 'enhancer.*not managed' <<<\"\$out\""
+
+echo; echo "RESULT: $pass passed, $fail failed"; [ $fail -eq 0 ]

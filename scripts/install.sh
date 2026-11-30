@@ -190,7 +190,7 @@ do_uninstall() {
     info "Aborted (nothing changed)."; return 0
   fi
   for skill in "${to_remove[@]}"; do
-    rm -rf "$target/$skill"
+    rm -rf "${target:?}/${skill:?}"
     ok "removed $skill"
   done
   say ""

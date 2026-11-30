@@ -25,6 +25,8 @@ This repo is the **home for harness framework meta-skills** and the **canonical 
 - **Orchestrator home:** §13 may point to this repo's `skills/` or an external repo.
 - **Delegates:** discovery scans sibling `../*/skills/` + install dirs; **resolution is install-dir-authoritative** (`~/.claude/skills`, `~/.cursor/skills`) — §6 records the resolved install path, validated exactly.
 - **Validate skills:** `python3 skills/skill-creator/scripts/quick_validate.py skills/<name>` (Python 3 required — stdlib only; Windows: use `python` or `py -3`, since `python3` is rarely on PATH)
+- **Lint designs:** `python3 skills/designer/scripts/harness_lint.py design harness-designs/<orch>/HARNESS_DESIGN.md` (exit 0 required before handoff)
+- **Tests:** `python3 -m unittest discover -s tests -v` and `bash tests/test_install.sh`; CI (`.github/workflows/ci.yml`) also runs shellcheck and `tests/test_install.ps1` on Windows PowerShell 5.1 + 7
 
 ## Do not commit unless asked
 

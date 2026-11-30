@@ -28,6 +28,13 @@ designer → implementer → validator → (enhancer on failure)
    ```
 
    Every meta-skill (`designer`, `implementer`, `validator`, `enhancer`) must pass before a PR is merged.
+
+   Then run the tests — CI runs the same commands (plus shellcheck and the Windows installer tests) on every push and PR:
+
+   ```bash
+   python3 -m unittest discover -s tests -v   # harness_lint
+   bash tests/test_install.sh                 # install.sh
+   ```
 4. **Commit.** Keep commits focused; write a clear message that explains *why*.
 5. **Open a Pull Request** against `main` and fill in the PR template.
 
