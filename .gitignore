@@ -54,3 +54,6 @@ images/
 test-webapp/
 archive/
 logs/
+
+# claude plugin eval output
+evals/results/
