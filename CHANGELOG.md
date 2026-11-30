@@ -23,7 +23,7 @@ All notable changes to this project are recorded here. The format follows
   `evals/triggers/` (3 should-trigger, 3 near-miss per skill) graded deterministically with
   `claude plugin eval`; see `evals/README.md`. (#5)
 - `prompt-engineering`: guides for Claude Fable 5.1 and GPT-6 Astra (refreshed from upstream
-  `6813cbf`, see its `PROVENANCE.md`); `designer` lists them as model guides.
+  `6813cbf`, see its `PROVENANCE.md`); `designer` lists them as model guides. (#7)
 
 ### Changed
 

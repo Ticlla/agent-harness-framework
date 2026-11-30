@@ -55,6 +55,15 @@ class PluginManifestTest(unittest.TestCase):
         readme = (REPO / "README.md").read_text(encoding="utf-8")
         self.assertIn("/plugin install %s --marketplace Ticlla/agent-harness-framework" % self.plugin["name"], readme)
 
+    def test_changelog_has_entry_for_plugin_version(self):
+        changelog = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
+        pattern = re.compile(r"^## \[%s\] - \d{4}-\d{2}-\d{2}$" % re.escape(self.plugin["version"]), re.M)
+        self.assertRegex(
+            changelog,
+            pattern,
+            "CHANGELOG.md must have a dated section matching plugin.json version",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
