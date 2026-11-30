@@ -83,12 +83,26 @@ rm -rf "$T/skill-creator"
 run install --target "$T" --skills designer
 check "optional hint when absent" "grep -q 'Optional: Anthropic' <<<\"\$out\""
 
-echo "== plugin also installed: warn about double loading (claude target only)"
+echo "== plugin also installed: warn about double loading + report in status (claude target only)"
 mkdir -p "$HOME/.claude/plugins/cache/agent-harness-framework/harness-framework/0.1.0/skills/designer"
 run install --target "$HOME/.claude/skills" --skills designer
 check "warns about the plugin" "grep -q \"plugin 'harness-framework' is also installed\" <<<\"\$out\""
+run install --target "$HOME/.claude/skills/" --skills designer
+check "warns with trailing slash" "grep -q \"plugin 'harness-framework' is also installed\" <<<\"\$out\""
+run status --target claude
+check "status reports plugin" "grep -q \"plugin 'harness-framework' is installed\" <<<\"\$out\""
 run install --target "$T" --skills designer
 check "no warning for other targets" "! grep -q 'also installed' <<<\"\$out\""
+run status --target "$T"
+check "status quiet for other targets" "! grep -q \"plugin 'harness-framework' is installed\" <<<\"\$out\""
+printf '{"version":2,"plugins":{}}\n' > "$HOME/.claude/plugins/installed_plugins.json"
+run install --target claude --skills designer
+check "no false positive on stale cache" "! grep -q 'also installed' <<<\"\$out\""
+run status --target claude
+check "status ignores stale cache" "! grep -q \"plugin 'harness-framework' is installed\" <<<\"\$out\""
+printf '{"version":2,"plugins":{"harness-framework@agent-harness-framework":[]}}\n' > "$HOME/.claude/plugins/installed_plugins.json"
+run install --target claude --skills designer
+check "warns when registered in installed_plugins.json" "grep -q \"plugin 'harness-framework' is also installed\" <<<\"\$out\""
 rm -rf "$HOME/.claude"
 
 echo "== uninstall leaves foreign alone"

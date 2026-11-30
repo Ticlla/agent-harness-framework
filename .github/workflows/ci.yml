@@ -73,7 +73,7 @@ jobs:
 
       - name: Validate the Claude Code plugin and marketplace manifests
         run: |
-          npm install -g @anthropic-ai/claude-code
+          npm install -g @anthropic-ai/claude-code@2
           claude plugin validate .
           claude plugin validate .claude-plugin/marketplace.json
 

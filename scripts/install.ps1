@@ -137,7 +137,12 @@ function Remove-RetiredSkills($target) {
 }
 
 # True when Claude Code already has this framework as the plugin `harness-framework`.
+# Prefers installed_plugins.json so stale cache dirs after uninstall do not trigger false positives.
 function Test-PluginInstalled {
+  $reg = Join-Path $env:USERPROFILE '.claude\plugins\installed_plugins.json'
+  if (Test-Path -LiteralPath $reg) {
+    return [bool](Select-String -LiteralPath $reg -SimpleMatch '"harness-framework@' -Quiet)
+  }
   $cache = Join-Path $env:USERPROFILE '.claude\plugins\cache'
   if (-not (Test-Path -LiteralPath $cache)) { return $false }
   $hit = Get-ChildItem -LiteralPath $cache -Directory -ErrorAction SilentlyContinue |
@@ -238,7 +243,7 @@ function Invoke-Install {
   }
   Write-Host ''
   Remove-RetiredSkills $target
-  if (($target -eq (Join-Path $env:USERPROFILE '.claude\skills')) -and (Test-PluginInstalled)) {
+  if (($target.TrimEnd('\', '/') -eq (Join-Path $env:USERPROFILE '.claude\skills')) -and (Test-PluginInstalled)) {
     Write-Warn "The Claude Code plugin 'harness-framework' is also installed: every skill now loads twice"
     Write-Warn "  (harness-framework:designer and designer). Keep one: /plugin uninstall harness-framework, or install.ps1 uninstall."
   }
@@ -310,6 +315,9 @@ function Invoke-Status {
       'missing' { Write-Host ("  x {0,-16} not installed" -f $skill) -ForegroundColor DarkGray }
       'foreign' { Write-Warn ("{0,-16} present but not managed by this installer" -f $skill) }
     }
+  }
+  if (($target.TrimEnd('\', '/') -eq (Join-Path $env:USERPROFILE '.claude\skills')) -and (Test-PluginInstalled)) {
+    Write-Info "Claude Code plugin 'harness-framework' is installed (skills load namespaced as harness-framework:<name>)."
   }
 }
 
