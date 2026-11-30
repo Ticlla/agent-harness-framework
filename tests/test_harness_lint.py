@@ -254,6 +254,13 @@ class OrchestratorLintTest(unittest.TestCase):
                   "grep -q assertEquals <item> && echo BLOCK || echo OK")
         self.assert_fails_with(self.lint(d), "E-PRINT-GATE")
 
+    def test_quoted_name_and_dot_dir_pass_orchestrator_lint(self):
+        d = self.copy()
+        self.edit(d / "SKILL.md", "name: unittest-alias-harness", 'name: "unittest-alias-harness"')
+        proc = subprocess.run([sys.executable, str(LINT), "orchestrator", ".", "--design", str(EXAMPLE_DESIGN)],
+                              cwd=str(d), capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+
 
 class ReportLintTest(unittest.TestCase):
     """`harness_lint.py report` and `hash`."""
@@ -412,6 +419,10 @@ class SkillLintTest(unittest.TestCase):
 
     def test_unquoted_colon_in_description(self):
         self.assert_fails_with(self.lint(self.GOOD.replace("Use when", "Use: when")), "E-SKILL-YAML")
+
+    def test_unquoted_colon_in_plain_multiline_continuation(self):
+        text = "---\nname: demo-skill\ndescription: First line\n  second line: breaks yaml\n---\n"
+        self.assert_fails_with(self.lint(text), "E-SKILL-YAML")
 
     def test_missing_description(self):
         self.assert_fails_with(self.lint("---\nname: demo-skill\n---\n"), "E-SKILL-DESC")

@@ -101,4 +101,13 @@ fi
 echo "== status"; run status --target "$T"
 check "status exit 0" "[ $rc -eq 0 ]"; check "foreign flagged" "grep -q 'enhancer.*not managed' <<<\"\$out\""
 
+echo "== foreign symlink to dir with sentinel stays foreign"
+ext_sentinel="$W/ext-sentinel"; mkdir -p "$ext_sentinel"
+printf 'EXTERNAL\n' > "$ext_sentinel/SKILL.md"; : > "$ext_sentinel/.ahf-installed"
+rm -rf "$T/validator"; ln -s "$ext_sentinel" "$T/validator"
+run install --target "$T" --skills validator
+check "skip exit 1" "[ $rc -eq 1 ]"
+check "link kept" "[ -L '$T/validator' ]"
+check "external untouched" "grep -q EXTERNAL '$ext_sentinel/SKILL.md'"
+
 echo; echo "RESULT: $pass passed, $fail failed"; [ $fail -eq 0 ]

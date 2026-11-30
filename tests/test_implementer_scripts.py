@@ -118,6 +118,27 @@ class ScaffoldTest(unittest.TestCase):
         self.assertIn("rules-only", out)
         self.assertFalse((self.tmp / "home").exists())
 
+    def test_scaffold_quotes_yaml_unsafe_description_and_accepts_non_bash_fence(self):
+        design = self.tmp / "unittest-alias-harness" / "HARNESS_DESIGN.md"
+        design.parent.mkdir()
+        text = DESIGN.read_text(encoding="utf-8")
+        text = text.replace(
+            "Migrates every test file still using unittest aliases removed in Python 3.12, one gated item at a time, blocking what has no safe replacement",
+            "Migrates tests: one file at a time (Python 3.12)",
+        )
+        text = text.replace("## 7. Verification & completion gates\n\n```bash\n",
+                            "## 7. Verification & completion gates\n\n```sh\n")
+        design.write_text(text, encoding="utf-8")
+        home = self.tmp / "home"
+        rc, out = run(SCAFFOLD, "--design", design, "--home", home)
+        self.assertEqual(rc, 0, out)
+        skill = home / "unittest-alias-harness"
+        rc_skill, out_skill = run(LINT, "skill", skill)
+        self.assertEqual(rc_skill, 0, out_skill)
+        skill_md = (skill / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn('description: "Migrates tests: one file at a time (Python 3.12)"', skill_md)
+        self.assertIn("scripts/assert_parity.py <base> <item>", skill_md)
+
 
 class PackageTest(unittest.TestCase):
 
@@ -144,6 +165,17 @@ class PackageTest(unittest.TestCase):
         self.assertEqual(rc, 1, out)
         self.assertIn("E-SKILL-NAME", out)
         self.assertFalse((self.tmp / "dist").exists())
+
+    def test_package_out_inside_skill_dir_does_not_include_self(self):
+        skill = self.tmp / "unittest-alias-harness"
+        shutil.copytree(str(EXAMPLE), str(skill))
+        out_dir = skill / "dist"
+        rc1, out1 = run(PACKAGE, skill, "--out", out_dir)
+        self.assertEqual(rc1, 0, out1)
+        rc2, out2 = run(PACKAGE, skill, "--out", out_dir)
+        self.assertEqual(rc2, 0, out2)
+        names = zipfile.ZipFile(str(out_dir / "unittest-alias-harness.zip")).namelist()
+        self.assertFalse([n for n in names if n.endswith(".zip")], names)
 
 
 if __name__ == "__main__":

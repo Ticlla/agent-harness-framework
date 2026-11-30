@@ -49,13 +49,14 @@ def main(argv=None):
         print("Not packaged: fix the errors above.", file=sys.stderr)
         return 1
 
+    target = (args.out / ("%s.zip" % skill.name)).resolve()
+    files = sorted(p for p in skill.rglob("*")
+                   if p.is_file() and p.resolve() != target and included(p.relative_to(skill)))
     args.out.mkdir(parents=True, exist_ok=True)
-    target = args.out / ("%s.zip" % skill.name)
-    files = sorted(p for p in skill.rglob("*") if p.is_file() and included(p.relative_to(skill)))
     with zipfile.ZipFile(str(target), "w", zipfile.ZIP_DEFLATED) as zf:
         for path in files:
             zf.write(str(path), (Path(skill.name) / path.relative_to(skill)).as_posix())
-    print("packaged %d file(s) -> %s" % (len(files), target))
+    print("packaged %d file(s) -> %s" % (len(files), args.out / ("%s.zip" % skill.name)))
     return 0
 
 

@@ -29,6 +29,7 @@ Stdlib only, Python 3.8+. Windows: use `python` or `py -3`.
 """
 
 import argparse
+import json
 import re
 import shutil
 import sys
@@ -76,14 +77,25 @@ def delegate_rows(design_text):
     return rows
 
 
+def yaml_scalar(value):
+    """Quote a frontmatter scalar when unquoted YAML would reject it (e.g. ': ', ' #', leading indicator)."""
+    if (": " in value or value.endswith(":") or " #" in value
+            or (value and value[0] in "\"'[{&*!|>%@`")):
+        return json.dumps(value, ensure_ascii=False)
+    return value
+
+
 def fill_skill_template(template, name, design_text, facts):
     row13 = hl.row_lookup(section(design_text, 13))
     row2 = hl.row_lookup(section(design_text, 2))
-    gates = "\n".join(b.rstrip("\n") for b in hl.fences(section(design_text, 7), "bash"))
+    s7 = section(design_text, 7)
+    s7_blocks = hl.fences(s7, "bash") or hl.fences(s7)
+    gates = "\n".join(b.rstrip("\n") for b in s7_blocks)
+    index_line = row13("AGENTS.md index line")
     values = {
         "{ORCHESTRATOR_NAME}": name,
         "{ORCHESTRATOR_TITLE}": name.replace("-", " "),
-        "{FROM_SECTION_13_AGENTS_INDEX_LINE}": row13("AGENTS.md index line") or "{FROM_SECTION_13_AGENTS_INDEX_LINE}",
+        "{FROM_SECTION_13_AGENTS_INDEX_LINE}": yaml_scalar(index_line) if index_line else "{FROM_SECTION_13_AGENTS_INDEX_LINE}",
         "{EMBED_BATCH_FLOWCHART_FROM_SECTION_14}": (facts["batch_flow"] or "").rstrip("\n")
                                                    or "{EMBED_BATCH_FLOWCHART_FROM_SECTION_14}",
         "{COPY_FROM_HARNESS_DESIGN_SECTION_7}": gates or "{COPY_FROM_HARNESS_DESIGN_SECTION_7}",

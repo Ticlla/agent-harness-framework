@@ -106,8 +106,10 @@ function Get-SkillClass($target, $skill) {
     # .Target is a string[] on Windows PowerShell 5.1; take the first entry. We create links with
     # an absolute target, so the raw string identifies our links even when the target is gone.
     $raw = [string](@($item.Target)[0])
-    $prefix = "$Repo$([IO.Path]::DirectorySeparatorChar)skills"
+    $sep = [IO.Path]::DirectorySeparatorChar
+    $prefix = "$Repo${sep}skills${sep}"
     if ($raw.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { return 'link' }
+    return 'foreign'
   }
   $sentinel = Join-Path $p '.ahf-installed'
   if ((Test-Path -LiteralPath $p -PathType Container) -and (Test-Path -LiteralPath $sentinel)) {

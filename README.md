@@ -119,7 +119,7 @@ python3 scripts/check_mermaid.py           # every mermaid diagram renders (need
 
 ## Installing skills locally
 
-Use the bundled installer to copy the framework skills — the five meta-skills
+Use the bundled installer to copy the framework skills — the four meta-skills
 plus the vendored `prompt-engineering` advisory skill — into your agent runtime:
 
 ```bash

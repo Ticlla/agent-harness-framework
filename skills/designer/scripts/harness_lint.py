@@ -304,12 +304,16 @@ def lint_orchestrator(skill_dir, design=None):
         return f
     text = read(skill_md)
 
-    front = re.match(r"^---\n(.*?)\n---\n", text, re.S)
-    name = re.search(r"^name:\s*(.+)$", front.group(1), re.M) if front else None
-    desc = re.search(r"^description:\s*(.+)$", front.group(1), re.M) if front else None
-    if not name or name.group(1).strip() != skill_dir.name:
-        f.err("E-ORCH-NAME", "frontmatter name must equal the folder name '%s'" % skill_dir.name)
-    if not desc or not desc.group(1).strip():
+    front = re.match(r"^---\n(.*?)\n---[ \t]*(?:\n|$)", text, re.S)
+    fields, yaml_problems = parse_frontmatter(front.group(1)) if front else ({}, ["frontmatter missing or unterminated"])
+    for problem in yaml_problems:
+        f.err("E-SKILL-YAML", problem)
+    folder = skill_dir.resolve().name
+    name = fields.get("name")
+    desc = fields.get("description")
+    if not name or name != folder:
+        f.err("E-ORCH-NAME", "frontmatter name must equal the folder name '%s'" % folder)
+    if not desc:
         f.err("E-ORCH-NAME", "frontmatter description is missing")
 
     h2 = split_h2(text)
@@ -469,6 +473,11 @@ def parse_frontmatter(block):
             if key is None:
                 problems.append("line %d: indented line before any key" % n)
             else:
+                if style == "plain":
+                    stripped = line.strip()
+                    if ": " in stripped or stripped.endswith(":") or " #" in stripped:
+                        problems.append("line %d: unquoted '%s' continuation contains ': ' or ' #' — wrap it in quotes"
+                                        % (n, key))
                 cont.append(line)
             continue
         m = FRONT_KEY.match(line)

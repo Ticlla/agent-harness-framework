@@ -3,7 +3,7 @@
 #
 # Default action: copy the framework skills into ~/.claude/skills (self-contained;
 # the repo can be moved or deleted afterwards and the skills keep working). The
-# default set is the five meta-skills plus `prompt-engineering` (a vendored
+# default set is the four meta-skills plus `prompt-engineering` (a vendored
 # advisory skill that meta-skills consult on demand; see
 # skills/prompt-engineering/PROVENANCE.md).
 #
@@ -75,6 +75,7 @@ classify() {
     case "$real" in "$REPO"/skills/*) echo "link"; return ;; esac
     # A link we made whose target was removed from the repo (a retired skill) dangles.
     case "$(readlink "$p")" in "$REPO"/skills/*) echo "link"; return ;; esac
+    echo "foreign"; return
   fi
   if [ -d "$p" ] && [ -e "$p/.ahf-installed" ]; then
     echo "copy"; return

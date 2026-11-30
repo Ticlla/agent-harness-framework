@@ -120,6 +120,24 @@ try {
   Run-Installer status -Target $T
   Check 'status exit 0' ($rc -eq 0)
   Check 'foreign flagged' ($out -match 'enhancer\s+present but not managed')
+
+  Write-Host '== foreign symlink to dir with sentinel stays foreign'
+  $extSentinel = Join-Path $W 'ext-sentinel'
+  New-Item -ItemType Directory -Path $extSentinel | Out-Null
+  Set-Content -Path (Join-Path $extSentinel 'SKILL.md') -Value 'EXTERNAL'
+  New-Item -ItemType File -Path (Join-Path $extSentinel '.ahf-installed') | Out-Null
+  $valPath = Skill 'validator'
+  if (Test-Path -LiteralPath $valPath) { Remove-Item -LiteralPath $valPath -Recurse -Force }
+  try {
+    New-Item -ItemType SymbolicLink -Path $valPath -Target $extSentinel | Out-Null
+    Run-Installer install -Target $T -Skills validator
+    Check 'sentinel symlink skip exit 1' ($rc -eq 1)
+    Check 'sentinel symlink untouched' ((Get-Item -LiteralPath $valPath -Force).LinkType -eq 'SymbolicLink')
+    Check 'external sentinel dir intact' ((Get-Content (Join-Path $extSentinel 'SKILL.md')) -eq 'EXTERNAL')
+  }
+  catch {
+    Write-Host "  SKIP  symlinks unavailable ($($_.Exception.Message))"
+  }
 }
 finally {
   $env:USERPROFILE = $RealProfile
