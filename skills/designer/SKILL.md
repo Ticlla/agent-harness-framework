@@ -90,7 +90,7 @@ Fill orchestrator name (= output folder name), workflow summary, assets, AGENTS 
 
 The §13 orchestrator prompt *is* a system prompt. Consult the vendored `prompt-engineering` skill before finalizing it:
 
-1. **Model guide** — load the guide matching the target runtime model from `../prompt-engineering/references/`: `claude-fable5-prompting.md` (Claude 5 family — Fable/Mythos 5 and the closest guide for newer 5.x models), `claude-family-prompting.md` (Claude 4.x), `gpt56-sol-prompting.md` (GPT-5.6), `gpt5-family-prompting.md` (GPT-5.x), or `gemini3-family-prompting.md` (Gemini). The guides are a dated vendored copy — `scripts/check_vendored_drift.py` shows whether fresher upstream guidance exists. If the design does not pin a model, state that.
+1. **Model guide** — load the guide matching the target runtime model from `../prompt-engineering/references/`: `claude-fable51-prompting.md` (Claude Fable 5.1 — the closest guide for newer Claude 5.x models), `claude-fable5-prompting.md` (Fable/Mythos 5), `claude-family-prompting.md` (Claude 4.x), `gpt6-astra-prompting.md` (GPT-6 Astra), `gpt56-sol-prompting.md` (GPT-5.6), `gpt5-family-prompting.md` (GPT-5.x), or `gemini3-family-prompting.md` (Gemini). The guides are a dated vendored copy — `scripts/check_vendored_drift.py` shows whether fresher upstream guidance exists. If the design does not pin a model, state that.
 2. **Audit** — run the 8-dimension checklist in `../prompt-engineering/references/prompt-audit-checklist.md` on the drafted prompt; fix any Critical/Warning items you can.
 
 Record a one-line self-report in §13 so the consultation is accountable, not silent:

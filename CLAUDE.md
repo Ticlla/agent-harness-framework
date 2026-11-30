@@ -20,6 +20,7 @@ This repo is the **home for harness framework meta-skills** and the **canonical 
 | `tests/` | `harness_lint`, contract-drift, installer and example e2e tests (run by CI) |
 | `docs/harness-framework/` | Onboarding and visual guide |
 | `.claude-plugin/` | Claude Code plugin `harness-framework` + marketplace manifests (bump `version` on releases) |
+| `CHANGELOG.md` | Release notes: add changes under `[Unreleased]`; on a release, move them under the new version (= `plugin.json` `version`) and tag `v<version>` |
 
 ## Conventions
 
