@@ -50,6 +50,9 @@ report checks:
     E-PLACEHOLDER       unfilled {...} placeholders
     W-PROMPT-AUDIT      no "Prompt audit:" line
     W-TRIGGER-EVAL      no "Trigger eval:" line
+    W-SMOKE-SESSION     orchestrator mode without "Session:", or a smoke-run in the validator's own
+                        session (not independent); a validated report whose "Orchestrator loaded
+                        by name:" is "no" is an E-REPORT-STATUS error
 
 skill checks (any skill, not only harness ones):
     E-SKILL-FILE        no SKILL.md in the directory
@@ -417,6 +420,9 @@ def lint_report(path, design=None):
             f.err("E-REPORT-STATUS", "Status validated requires a ticked checkbox in '## Human sign-off'")
         if signal is not None:
             f.err("E-REPORT-STATUS", "Status validated but the report has a Failure signal section (delete it)")
+        loaded_line = (bullet(text, "Orchestrator loaded by name") or "").lower()
+        if mode != "rules-only" and loaded_line.startswith("no"):
+            f.err("E-REPORT-STATUS", "Status validated but the smoke-run session never loaded the orchestrator by name")
     if status == "failed":
         if signal is None:
             f.err("E-REPORT-STATUS", "Status failed but there is no Failure signal section for the enhancer")
@@ -428,6 +434,12 @@ def lint_report(path, design=None):
 
     if "Prompt audit:" not in text:
         f.warn("W-PROMPT-AUDIT", "no 'Prompt audit:' line (write 'Prompt audit: n/a' when skipped)")
+    if mode != "rules-only":
+        session = (bullet(text, "Session") or "").lower()
+        if not session:
+            f.warn("W-SMOKE-SESSION", "no '- Session:' line in the Smoke-run section (independent via smoke_run.py, or in-session)")
+        elif session.startswith("in-session"):
+            f.warn("W-SMOKE-SESSION", "smoke-run ran in the validator's own session: not an independent run")
     if "Trigger eval:" not in text:
         f.warn("W-TRIGGER-EVAL", "no 'Trigger eval:' line (write 'Trigger eval: n/a' when skipped)")
     tokens = sorted(set(REPORT_PLACEHOLDER.findall(strip_code(text))))

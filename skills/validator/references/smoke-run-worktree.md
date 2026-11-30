@@ -22,7 +22,13 @@ Default to a **plain git worktree**. Use a domain-specific worktree skill **only
 1. **Record `<base>`** — right after creating the worktree, run `git -C <wt> rev-parse HEAD` and keep that SHA (also in the report). It is the `<base>` for the §7 scope-lock gate: diffing against it catches every change the smoke-run makes, committed or not.
 2. **Bootstrap** — run the §2 `Worktree bootstrap` commands inside `<wt>` (a fresh worktree has none of the untracked deps/env files: `node_modules`, `.venv`, `.env`). A bootstrap failure is an environment failure, recorded as such — not a harness failure.
 3. Operate **inside the worktree path** — every orchestrator action and every §7 gate runs there. The orchestrator must be loadable by name (`../../designer/references/delegate-resolution.md` rule 4).
-4. Run the orchestrator on the picked item(s) only (not the full worklist).
+4. Run the orchestrator on the picked item(s) only (not the full worklist) — **in a fresh session**. Your own context already holds the design, the gates and the outcome you expect, so a run inside it proves less than it seems and never shows whether the orchestrator loads by name. With Claude Code:
+   ```bash
+   python3 <this skill>/scripts/smoke_run.py --wt <wt> --skill <orchestrator> \
+     --request "<natural request, e.g. the §13 trigger phrase>, only for <item 1> and <item 2>" [--model sonnet]
+   ```
+   The session gets only that request; it may read, edit and run commands in `<wt>`, never `git push` or `gh`, and has no MCP servers. The script writes `<wt>.transcript.jsonl` (outside the worktree, swept by the preflight glob) and prints the lines to copy into the report: `Session`, `Orchestrator loaded by name`, skills loaded, tool calls, turns, how it ended. Exit 1 = it did not load the orchestrator, errored or timed out — a `failed` validation (root cause `runtime mismatch`; not loading by name usually means the orchestrator's `description` or its install). Each run uses the operator's Claude Code login and plan usage.
+   Without Claude Code (Cursor, Gemini CLI), run the orchestrator in-session and record `Session: in-session (no Claude Code CLI)` — the report then cannot claim an independent run.
 5. Honor the §7 authoring gotchas the designer recorded:
    - run from the location §7 specifies (repo root vs worktree),
    - set required env / baseURL (avoid connection-refused against a dead localhost),

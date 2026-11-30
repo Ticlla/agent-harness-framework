@@ -69,7 +69,7 @@ Per `references/pick-worklist-item.md`: from the deterministic §3 selector, pic
 
 ### 4. Smoke-run in an isolated worktree
 
-Per `references/smoke-run-worktree.md`: create a throwaway worktree of the §2 target repo using the isolation mechanism the design specifies (a plain `git worktree add --detach` by default — never `-f`/`--force`; a domain worktree skill only if §2/§13 names one). Run the orchestrator on the picked item(s) **inside the worktree** (one pass across both for the two-item batch smoke). **Never push, never open a PR, never commit to a shared branch.**
+Per `references/smoke-run-worktree.md`: create a throwaway worktree of the §2 target repo using the isolation mechanism the design specifies (a plain `git worktree add --detach` by default — never `-f`/`--force`; a domain worktree skill only if §2/§13 names one). Run the orchestrator on the picked item(s) **inside the worktree** (one pass across both for the two-item batch smoke) **in a fresh session, not in your own context**: with Claude Code, `scripts/smoke_run.py` starts an independent headless `claude -p` session that receives only a natural user request — never the design or the expected outcome — and records its transcript. It fails (exit 1) when the session does not load the orchestrator by name, so the smoke-run also proves the orchestrator triggers. Without Claude Code, run in-session and record `Session: in-session` (the report then cannot claim independence). **Never push, never open a PR, never commit to a shared branch.**
 
 ### 5. Execute §7 gates
 
@@ -122,6 +122,7 @@ Always — pass or fail. Leave the target repo working tree clean; nothing pushe
 | `references/preflight-checklist.md` | Light fail-fast sanity + rules-only branch |
 | `references/pick-worklist-item.md` | Choose one representative §3 item |
 | `references/smoke-run-worktree.md` | Isolated worktree run + teardown |
+| `scripts/smoke_run.py` | Independent headless session for the smoke-run (Claude Code): transcript + loaded-by-name verdict |
 | `references/enhancer-handoff.md` | Map failures → enhancer signal vocabulary |
 | `../prompt-engineering/references/prompt-audit-checklist.md` | Optional advisory 8-dimension prompt audit of the orchestrator `SKILL.md` |
 | `assets/VALIDATION_REPORT.template.md` | Report skeleton (failure block = enhancer-compatible) |

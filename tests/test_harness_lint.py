@@ -274,7 +274,8 @@ class ReportLintTest(unittest.TestCase):
         self.hash = subprocess.run([sys.executable, str(LINT), "hash", str(self.design)],
                                    capture_output=True, text=True).stdout.strip()
 
-    def report(self, status="validated", gate="pass", box="x", extra=""):
+    def report(self, status="validated", gate="pass", box="x", extra="",
+               session="independent (claude -p, model sonnet) via smoke_run.py", loaded="yes"):
         return "\n".join([
             "# VALIDATION_REPORT — unittest-alias-harness",
             "",
@@ -290,6 +291,11 @@ class ReportLintTest(unittest.TestCase):
             "## Preflight (light, fail-fast)",
             "",
             "- [%s] 0b harness_lint design + orchestrator exit 0" % box,
+            "",
+            "## Smoke-run",
+            "",
+            "- Session: " + session,
+            "- Orchestrator loaded by name: " + loaded,
             "",
             "## Gate results (§7)",
             "",
@@ -323,6 +329,19 @@ class ReportLintTest(unittest.TestCase):
     def test_valid_report_passes(self):
         rc, out = self.lint(self.report())
         self.assertEqual(rc, 0, out)
+
+    def test_validated_but_orchestrator_never_loaded_fails(self):
+        self.assert_fails_with(self.lint(self.report(loaded="no")), "E-REPORT-STATUS")
+
+    def test_in_session_smoke_run_only_warns(self):
+        rc, out = self.lint(self.report(session="in-session (no Claude Code CLI)", loaded="n-a (in-session)"))
+        self.assertEqual(rc, 0, out)
+        self.assertIn("WARN W-SMOKE-SESSION", out)
+
+    def test_missing_session_line_warns(self):
+        rc, out = self.lint(self.report().replace("- Session: independent (claude -p, model sonnet) via smoke_run.py\n", ""))
+        self.assertEqual(rc, 0, out)
+        self.assertIn("WARN W-SMOKE-SESSION", out)
 
     def test_hash_ignores_generated_banner(self):
         copy = EXAMPLE_ORCH / "references" / "HARNESS_DESIGN.md"
