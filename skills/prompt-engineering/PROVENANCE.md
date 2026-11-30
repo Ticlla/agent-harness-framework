@@ -9,9 +9,9 @@ a fresh clone of this repo gets it without any network fetch or extra dependency
 |-------|-------|
 | Repository | [CodeAlive-AI/ai-driven-development](https://github.com/CodeAlive-AI/ai-driven-development) |
 | Path in upstream | `skills/prompt-engineering/` |
-| Pinned commit | `224c4d20255812fa6df00d73b3d4362eea35e311` |
-| Commit date | 2026-07-13 |
-| Commit subject | `docs(prompt-engineering): add GPT-5.6 and Fable 5 guidance` |
+| Pinned commit | `6813cbfeabe7e7cfc037989b9fd20ce7421cf799` |
+| Commit date | 2026-09-08 |
+| Commit subject | `Add GPT-6 Astra and Fable 5.1 support` |
 | License | MIT (see `LICENSE`; Copyright (c) 2026 CodeAlive-AI) |
 
 > The standalone `CodeAlive-AI/prompt-engineering-skill` repo is **archived** —
@@ -27,7 +27,9 @@ a fresh clone of this repo gets it without any network fetch or extra dependency
 
 This is a **vendored-and-owned** copy, not a tracked fork:
 
-- Copied once from the commit above (2026-07-13); we now **own it locally**.
+- First copied from upstream `224c4d2` (2026-07-13); refreshed on 2026-11-30 to the commit above
+  (new: `references/claude-fable51-prompting.md`, `references/gpt6-astra-prompting.md`,
+  their two index lines in `SKILL.md`). We **own it locally**.
 - Edit freely — there is no manifest to keep in sync and no "don't hand-edit" rule.
 - Cutting the cord is deliberate: it keeps the framework fully self-contained
   (no ongoing upstream dependency). The trade-off is that the model-specific
